@@ -16,7 +16,12 @@ import sys
 
 def main():
     parser = argparse.ArgumentParser(description="Extract queries in tab-separated format for do_query")
-    parser.add_argument("input", nargs="?", default="queries.txt", help="Input queries file (default: queries.txt)")
+    parser.add_argument(
+        "inputs",
+        nargs="*",
+        default=["queries.txt"],
+        help="Input query file(s) (default: queries.txt)",
+    )
     parser.add_argument("--tag", default=None, help="Filter queries whose tags contain this substring")
     parser.add_argument(
         "--exclude",
@@ -30,15 +35,16 @@ def main():
 
     out = open(args.output, "w") if args.output else sys.stdout
 
-    with open(args.input) as f:
-        for line in f:
-            entry = json.loads(line)
-            if args.tag is not None:
-                if not any(args.tag in t for t in entry["tags"]):
+    for input_path in args.inputs:
+        with open(input_path) as f:
+            for line in f:
+                entry = json.loads(line)
+                if args.tag is not None:
+                    if not any(args.tag in t for t in entry["tags"]):
+                        continue
+                if any(excluded in tag for excluded in args.exclude for tag in entry["tags"]):
                     continue
-            if any(excluded in tag for excluded in args.exclude for tag in entry["tags"]):
-                continue
-            out.write(f"{args.command}\t{entry['query']}\n")
+                out.write(f"{args.command}\t{entry['query']}\n")
 
     if args.output:
         out.close()

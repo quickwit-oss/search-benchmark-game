@@ -1,3 +1,4 @@
+import glob
 import subprocess
 import os
 from os import path
@@ -49,10 +50,31 @@ class Query(object):
         self.query = query
         self.tags = tags
 
-def read_queries(query_path):
-    for q in open(query_path):
-        c = json.loads(q)
-        yield Query(c["query"], c["tags"])
+def read_queries(query_spec):
+    seen = {}
+    ordered = []
+    for token in query_spec.replace(",", " ").split():
+        paths = sorted(glob.glob(token)) if glob.has_magic(token) else [token]
+        if not paths:
+            raise FileNotFoundError(f"No query files matched: {token}")
+        for query_path in paths:
+            with open(query_path) as f:
+                for q in f:
+                    q = q.strip()
+                    if not q:
+                        continue
+                    c = json.loads(q)
+                    query_str = c["query"]
+                    tags = c["tags"]
+                    if query_str in seen:
+                        for tag in tags:
+                            if tag not in seen[query_str].tags:
+                                seen[query_str].tags.append(tag)
+                    else:
+                        query_obj = Query(query_str, list(tags))
+                        seen[query_str] = query_obj
+                        ordered.append(query_obj)
+    return ordered
 
 # Print progress, borrowed from https://stackoverflow.com/questions/3173320/text-progress-bar-in-terminal-with-block-characters
 def printProgressBar (progress, prefix = '', suffix = '', decimals = 1, length = 100, fill = '█', printEnd = "\r"):
