@@ -15,7 +15,6 @@ import org.apache.lucene.queryparser.classic.ParseException;
 import org.apache.lucene.queryparser.classic.QueryParser;
 import org.apache.lucene.search.BooleanClause;
 import org.apache.lucene.search.BooleanQuery;
-import org.apache.lucene.search.ConstantScoreQuery;
 import org.apache.lucene.search.FieldExistsQuery;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.Query;
@@ -146,13 +145,6 @@ public class DoQuery {
                     break;
                 case "TOP_1000_COUNT":
                     count = searcher.search(query, new TopScoreDocCollectorManager(1000, null, Integer.MAX_VALUE, false)).totalHits.value();
-                    break;
-                case "CONST_TOP_100":
-                    searcher.search(new ConstantScoreQuery(query), new TopScoreDocCollectorManager(100, null, 100, false));
-                    count = 1;
-                    break;
-                case "CONST_TOP_100_COUNT":
-                    count = searcher.search(new ConstantScoreQuery(query), new TopScoreDocCollectorManager(100, null, Integer.MAX_VALUE, false)).totalHits.value();
                     break;
                 case "TOP_10_FF": {
                     Sort sort = new Sort(new SortField("sort_field", SortField.Type.LONG, true));

@@ -2,7 +2,7 @@
 extern crate tantivy;
 
 use tantivy::collector::{Collector, Count, SegmentCollector, TopDocs};
-use tantivy::query::{BooleanQuery, ConstScoreQuery, ExistsQuery, Query, QueryParser, Weight};
+use tantivy::query::{BooleanQuery, ExistsQuery, Query, QueryParser, Weight};
 use tantivy::{DocId, Index, Order, Score, SegmentReader, TERMINATED};
 
 use std::collections::BinaryHeap;
@@ -251,18 +251,6 @@ fn main_inner(index_dir: &Path) -> tantivy::Result<()> {
             "TOP_1000_FF" => {
                 let _top_k = searcher.search(&query, &TopDocs::with_limit(1000).order_by_fast_field::<u64>("sort_field", Order::Desc))?;
                 count = 1;
-            }
-            "CONST_TOP_100" => {
-                let const_query = ConstScoreQuery::new(query, 1.0);
-                let _top_k =
-                    searcher.search(&const_query, &TopDocs::with_limit(100).order_by_score())?;
-                count = 1;
-            }
-            "CONST_TOP_100_COUNT" => {
-                let const_query = ConstScoreQuery::new(query, 1.0);
-                let (_top_k, count_) = searcher
-                    .search(&const_query, &(TopDocs::with_limit(100).order_by_score(), Count))?;
-                count = count_;
             }
             "DEBUG_TOP_10" => {
                 let weight = query.weight(tantivy::query::EnableScoring::enabled_from_searcher(
