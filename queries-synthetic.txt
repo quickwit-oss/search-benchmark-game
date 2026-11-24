@@ -1,0 +1,141 @@
+{"query": "body:the", "tags": ["wikipedia", "term", "clauses:1", "term_hits:high", "clauses:low"]}
+{"query": "body:can", "tags": ["wikipedia", "term", "clauses:1", "term_hits:10%", "clauses:low"]}
+{"query": "body:finishing", "tags": ["wikipedia", "term", "clauses:1", "term_hits:1%", "clauses:low"]}
+{"query": "body:crystals", "tags": ["wikipedia", "term", "clauses:1", "term_hits:0.1%", "clauses:low"]}
+{"query": "body:amado", "tags": ["wikipedia", "term", "clauses:1", "term_hits:0.01%", "clauses:low"]}
+{"query": "str_unique:*", "tags": ["generated", "exists", "cardinality:unique", "clauses:1", "clauses:low"]}
+{"query": "str_uniform_card10:v0000", "tags": ["generated", "term", "uniform", "cardinality:10", "cardinality:low"]}
+{"query": "body:(+data center cooling)", "tags": ["wikipedia", "intersection_union", "intersection", "union", "term", "nested", "clauses:3", "clauses:low"]}
+{"query": "body:(+insurance claim process)", "tags": ["wikipedia", "intersection_union", "intersection", "union", "term", "nested", "clauses:3", "clauses:low"]}
+{"query": "+str_uniform_card10:(v0000 OR v0001) +str_uniform_card10000:v0000", "tags": ["generated", "intersection", "union", "term", "nested", "clauses:3", "clauses:low"]}
+{"query": "+str_uniform_card10:(v0000 OR v0001) +nested_filter_card1:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:20%", "retention:100", "clauses:low"]}
+{"query": "+str_uniform_card10:(v0000 OR v0001) +nested_filter_card2:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:20%", "retention:50", "clauses:low"]}
+{"query": "+str_uniform_card10:(v0000 OR v0001) +nested_filter_card10:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:20%", "retention:10", "clauses:low"]}
+{"query": "+str_uniform_card10:(v0000 OR v0001) +nested_filter_card100:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:20%", "retention:1", "clauses:low"]}
+{"query": "+str_uniform_card10:(v0000 OR v0001) +nested_filter_card1000:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:20%", "retention:0.1", "clauses:low"]}
+{"query": "+str_uniform_card10:(v0000 OR v0001) +nested_filter_card10000:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:20%", "retention:0.01", "clauses:low"]}
+{"query": "+str_uniform_card100:(v0000 OR v0001) +nested_filter_card1:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:2%", "retention:100", "clauses:low"]}
+{"query": "+str_uniform_card100:(v0000 OR v0001) +nested_filter_card2:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:2%", "retention:50", "clauses:low"]}
+{"query": "+str_uniform_card100:(v0000 OR v0001) +nested_filter_card10:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:2%", "retention:10", "clauses:low"]}
+{"query": "+str_uniform_card100:(v0000 OR v0001) +nested_filter_card100:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:2%", "retention:1", "clauses:low"]}
+{"query": "+str_uniform_card100:(v0000 OR v0001) +nested_filter_card1000:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:2%", "retention:0.1", "clauses:low"]}
+{"query": "+str_uniform_card100:(v0000 OR v0001) +nested_filter_card10000:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:2%", "retention:0.01", "clauses:low"]}
+{"query": "+str_uniform_card1000:(v0000 OR v0001) +nested_filter_card1:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.2%", "retention:100", "clauses:low"]}
+{"query": "+str_uniform_card1000:(v0000 OR v0001) +nested_filter_card2:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.2%", "retention:50", "clauses:low"]}
+{"query": "+str_uniform_card1000:(v0000 OR v0001) +nested_filter_card10:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.2%", "retention:10", "clauses:low"]}
+{"query": "+str_uniform_card1000:(v0000 OR v0001) +nested_filter_card100:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.2%", "retention:1", "clauses:low"]}
+{"query": "+str_uniform_card1000:(v0000 OR v0001) +nested_filter_card1000:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.2%", "retention:0.1", "clauses:low"]}
+{"query": "+str_uniform_card1000:(v0000 OR v0001) +nested_filter_card10000:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.2%", "retention:0.01", "clauses:low"]}
+{"query": "+str_uniform_card10000:(v0000 OR v0001) +nested_filter_card1:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:100", "clauses:low"]}
+{"query": "+str_uniform_card10000:(v0000 OR v0001) +nested_filter_card2:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:50", "clauses:low"]}
+{"query": "+str_uniform_card10000:(v0000 OR v0001) +nested_filter_card10:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:10", "clauses:low"]}
+{"query": "+str_uniform_card10000:(v0000 OR v0001) +nested_filter_card100:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:1", "clauses:low"]}
+{"query": "+str_uniform_card10000:(v0000 OR v0001) +nested_filter_card1000:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:0.1", "clauses:low"]}
+{"query": "+str_uniform_card10000:(v0000 OR v0001) +nested_filter_card10000:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:0.01", "clauses:low"]}
+{"query": "body:\"griffith observatory\"", "tags": ["wikipedia", "phrase", "clauses:2", "clauses:low"]}
+{"query": "body:\"plus size clothing\"", "tags": ["wikipedia", "phrase", "clauses:3", "clauses:low"]}
+{"query": "log_message:\"java lang nullpointerexception\"", "tags": ["generated", "log", "phrase", "high_hits", "clauses:3", "target_hits:1000000", "clauses:low"]}
+{"query": "log_message:\"java lang nullpointerexception at\"", "tags": ["generated", "log", "phrase", "high_hits", "clauses:4", "target_hits:1000000", "clauses:medium"]}
+{"query": "log_message:\"java lang nullpointerexception at com\"", "tags": ["generated", "log", "phrase", "high_hits", "clauses:5", "target_hits:1000000", "clauses:medium"]}
+{"query": "body:\"to be or not to be\"", "tags": ["wikipedia", "phrase", "clauses:6", "clauses:medium"]}
+{"query": "body:(+\"griffith observatory\" +\"los angeles\")", "tags": ["wikipedia", "flat_intersection", "intersection", "phrase", "clauses:2", "clauses:low"]}
+{"query": "body:(+\"griffith observatory\" +/observ.*/)", "tags": ["wikipedia", "flat_intersection", "intersection", "phrase", "regex", "clauses:2", "clauses:low"]}
+{"query": "body:(+griffith +observatory)", "tags": ["wikipedia", "flat_intersection", "intersection", "term", "clauses:2", "clauses:low"]}
+{"query": "body:(+plus +size +clothing)", "tags": ["wikipedia", "flat_intersection", "intersection", "term", "clauses:3", "clauses:low"]}
+{"query": "body:(+to +be +or +not +to +be)", "tags": ["wikipedia", "flat_intersection", "intersection", "term", "clauses:6", "clauses:medium"]}
+{"query": "body:(+american +academy +of +child +and +adolescent +psychiatry)", "tags": ["wikipedia", "flat_intersection", "intersection", "term", "clauses:7", "clauses:medium"]}
+{"query": "body:(+the +of)", "tags": ["wikipedia", "flat_intersection", "intersection", "term", "clauses:2", "term_hits:high-high", "overlap:natural", "clauses:low"]}
+{"query": "body:(+the +can)", "tags": ["wikipedia", "flat_intersection", "intersection", "term", "clauses:2", "term_hits:high-10%", "overlap:natural", "clauses:low"]}
+{"query": "body:(+the +finishing)", "tags": ["wikipedia", "flat_intersection", "intersection", "term", "clauses:2", "term_hits:high-1%", "overlap:natural", "clauses:low"]}
+{"query": "body:(+the +crystals)", "tags": ["wikipedia", "flat_intersection", "intersection", "term", "clauses:2", "term_hits:high-0.1%", "overlap:natural", "clauses:low"]}
+{"query": "body:(+the +amado)", "tags": ["wikipedia", "flat_intersection", "intersection", "term", "clauses:2", "term_hits:high-0.01%", "overlap:natural", "clauses:low"]}
+{"query": "body:(+can +four)", "tags": ["wikipedia", "flat_intersection", "intersection", "term", "clauses:2", "term_hits:medium-medium", "overlap:natural", "clauses:low"]}
+{"query": "body:(+the +of +and)", "tags": ["wikipedia", "flat_intersection", "intersection", "term", "clauses:3", "term_hits:high-high-high", "overlap:natural", "clauses:low"]}
+{"query": "body:(+local +series +public)", "tags": ["wikipedia", "flat_intersection", "intersection", "term", "clauses:3", "term_hits:medium-medium-medium", "overlap:natural", "clauses:low"]}
+{"query": "body:(+the +can +finishing)", "tags": ["wikipedia", "flat_intersection", "intersection", "term", "clauses:3", "term_hits:high-medium-low", "overlap:natural", "clauses:low"]}
+{"query": "+str_unique:* +str_uniform_card10:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "clauses:2", "clauses:low"]}
+{"query": "+str_unique:* +(num_rand_fast:[0 TO 99])", "tags": ["generated", "flat_intersection", "exists", "intersection", "range", "clauses:2", "clauses:low"]}
+{"query": "+str_uniform_card10:v0000 +str_uniform_card10000:v0000", "tags": ["generated", "flat_intersection", "intersection", "term", "clauses:2", "clauses:low"]}
+{"query": "+str_uniform_card10000:v0000 +str_uniform_card10:v0000", "tags": ["generated", "flat_intersection", "intersection", "term", "clauses:2", "clauses:low"]}
+{"query": "+str_uniform_card10:v0000 +(num_rand_fast:[0 TO 99])", "tags": ["generated", "flat_intersection", "intersection", "term", "range", "clauses:2", "clauses:low"]}
+{"query": "+(num_rand_fast:[0 TO 99]) +(num_asc_fast:[0 TO 100])", "tags": ["generated", "flat_intersection", "intersection", "range", "clauses:2", "clauses:low"]}
+{"query": "str_uniform_card10000:/v000[0-9]/", "tags": ["generated", "regex", "expansion:10", "expansion:low"]}
+{"query": "str_uniform_card10000:/v00[0-9][0-9]/", "tags": ["generated", "regex", "expansion:100", "expansion:medium"]}
+{"query": "str_uniform_card10000:/v0[0-9][0-9][0-9]/", "tags": ["generated", "regex", "expansion:1000", "expansion:high"]}
+{"query": "body:(griffith OR observatory)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:2", "clauses:low"]}
+{"query": "body:(vicenza OR italy)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:2", "clauses:low"]}
+{"query": "body:(to OR be OR or OR not OR to OR be)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:6", "clauses:medium"]}
+{"query": "body:(american OR academy OR of OR child OR and OR adolescent OR psychiatry)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:7", "clauses:medium"]}
+{"query": "body:(a OR search OR engine OR is OR an OR information OR retrieval OR software OR system OR designed OR to OR help OR find OR information OR stored OR on OR one OR or OR more OR computer OR systems)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:21", "clauses:high"]}
+{"query": "str_uniform_card10:(v0000 OR v0001)", "tags": ["generated", "flat_union", "union", "term", "clauses:2", "clauses:low"]}
+{"query": "body:(los OR angeles OR daily OR news)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:4", "regression", "clauses:medium"]}
+{"query": "body:(george OR r OR brown OR convention OR center)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:5", "regression", "clauses:medium"]}
+{"query": "body:(canadian OR real OR estate)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:3", "regression", "clauses:low"]}
+{"query": "body:(can OR four)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:2", "target_union_hits:20%", "term_hits:same", "overlap:natural", "clauses:low"]}
+{"query": "body:(then OR local)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:2", "target_union_hits:20%", "term_hits:different", "overlap:natural", "clauses:low"]}
+{"query": "body:(local OR series OR public)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:3", "target_union_hits:20%", "term_hits:same", "overlap:natural", "clauses:low"]}
+{"query": "body:(such OR six OR hall)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:3", "target_union_hits:20%", "term_hits:different", "overlap:natural", "clauses:low"]}
+{"query": "body:(river OR football OR list OR created)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:4", "target_union_hits:20%", "term_hits:same", "overlap:natural", "clauses:medium"]}
+{"query": "body:(states OR went OR contains OR containing)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:4", "target_union_hits:20%", "term_hits:different", "overlap:natural", "clauses:medium"]}
+{"query": "body:(throughout OR wife OR never OR law OR road)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:5", "target_union_hits:20%", "term_hits:same", "overlap:natural", "clauses:medium"]}
+{"query": "body:(located OR total OR senior OR highway OR experimental)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:5", "target_union_hits:20%", "term_hits:different", "overlap:natural", "clauses:medium"]}
+{"query": "body:(finishing OR del)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:2", "target_union_hits:2%", "term_hits:same", "overlap:natural", "clauses:low"]}
+{"query": "body:(containing OR destruction)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:2", "target_union_hits:2%", "term_hits:different", "overlap:natural", "clauses:low"]}
+{"query": "body:(destruction OR frederick OR infrastructure)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:3", "target_union_hits:2%", "term_hits:same", "overlap:natural", "clauses:low"]}
+{"query": "body:(basketball OR baby OR mechanisms)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:3", "target_union_hits:2%", "term_hits:different", "overlap:natural", "clauses:low"]}
+{"query": "body:(settlers OR advisory OR soul OR sharp)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:4", "target_union_hits:2%", "term_hits:same", "overlap:natural", "clauses:medium"]}
+{"query": "body:(netherlands OR demonstrated OR divide OR facial)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:4", "target_union_hits:2%", "term_hits:different", "overlap:natural", "clauses:medium"]}
+{"query": "body:(organ OR narrative OR drove OR impressed OR seized)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:5", "target_union_hits:2%", "term_hits:same", "overlap:natural", "clauses:medium"]}
+{"query": "body:(supply OR tenth OR somewhere OR betrayed OR compton)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:5", "target_union_hits:2%", "term_hits:different", "overlap:natural", "clauses:medium"]}
+{"query": "body:(crystals OR abnormal)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:2", "target_union_hits:0.2%", "term_hits:same", "overlap:natural", "clauses:low"]}
+{"query": "body:(facial OR anarchist)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:2", "target_union_hits:0.2%", "term_hits:different", "overlap:natural", "clauses:low"]}
+{"query": "body:(anarchist OR blending OR cyclic)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:3", "target_union_hits:0.2%", "term_hits:same", "overlap:natural", "clauses:low"]}
+{"query": "body:(winding OR assassins OR amr)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:3", "target_union_hits:0.2%", "term_hits:different", "overlap:natural", "clauses:low"]}
+{"query": "body:(eastman OR epilogue OR interfered OR bookstore)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:4", "target_union_hits:0.2%", "term_hits:same", "overlap:natural", "clauses:medium"]}
+{"query": "body:(caretaker OR axial OR alexey OR aargau)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:4", "target_union_hits:0.2%", "term_hits:different", "overlap:natural", "clauses:medium"]}
+{"query": "body:(cleansed OR dictate OR disparity OR flavored OR lambeth)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:5", "target_union_hits:0.2%", "term_hits:same", "overlap:natural", "clauses:medium"]}
+{"query": "body:(modelled OR elusive OR calculates OR alexios OR aldwych)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:5", "target_union_hits:0.2%", "term_hits:different", "overlap:natural", "clauses:medium"]}
+{"query": "body:(amado OR amboy)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:2", "target_union_hits:0.02%", "term_hits:same", "overlap:natural", "clauses:low"]}
+{"query": "body:(aargau OR adha)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:2", "target_union_hits:0.02%", "term_hits:different", "overlap:natural", "clauses:low"]}
+{"query": "body:(adha OR aic OR alcazar)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:3", "target_union_hits:0.02%", "term_hits:same", "overlap:natural", "clauses:low"]}
+{"query": "body:(anselmo OR addy OR acclimatisation)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:3", "target_union_hits:0.02%", "term_hits:different", "overlap:natural", "clauses:low"]}
+{"query": "body:(abelardo OR acte OR aedes OR affectation)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:4", "target_union_hits:0.02%", "term_hits:same", "overlap:natural", "clauses:medium"]}
+{"query": "body:(bashkortostan OR adjourn OR abdirashid OR aarschot)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:4", "target_union_hits:0.02%", "term_hits:different", "overlap:natural", "clauses:medium"]}
+{"query": "body:(abutted OR adulteration OR agh OR agl OR aled)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:5", "target_union_hits:0.02%", "term_hits:same", "overlap:natural", "clauses:medium"]}
+{"query": "body:(abn OR aarti OR abaca OR aabenraa OR aabel)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:5", "target_union_hits:0.02%", "term_hits:different", "overlap:natural", "clauses:medium"]}
+{"query": "optional_0d1pct:*", "tags": ["generated", "exists", "column_kind:optional", "exists_selectivity:0.1%", "encoding:sparse", "clauses:1", "clauses:low"]}
+{"query": "multivalued_0d1pct:*", "tags": ["generated", "exists", "column_kind:multivalued", "exists_selectivity:0.1%", "encoding:sparse", "clauses:1", "clauses:low"]}
+{"query": "multiple_columns_0d1pct:*", "tags": ["generated", "exists", "column_kind:multiple_columns", "exists_selectivity:0.1%", "encoding:sparse", "clauses:1", "clauses:low"]}
+{"query": "optional_10pct:*", "tags": ["generated", "exists", "column_kind:optional", "exists_selectivity:10%", "encoding:dense", "clauses:1", "clauses:low"]}
+{"query": "multivalued_10pct:*", "tags": ["generated", "exists", "column_kind:multivalued", "exists_selectivity:10%", "encoding:dense", "clauses:1", "clauses:low"]}
+{"query": "multiple_columns_10pct:*", "tags": ["generated", "exists", "column_kind:multiple_columns", "exists_selectivity:10%", "encoding:dense", "clauses:1", "clauses:low"]}
+{"query": "optional_90pct:*", "tags": ["generated", "exists", "column_kind:optional", "exists_selectivity:90%", "encoding:dense", "clauses:1", "clauses:low"]}
+{"query": "multivalued_90pct:*", "tags": ["generated", "exists", "column_kind:multivalued", "exists_selectivity:90%", "encoding:dense", "clauses:1", "clauses:low"]}
+{"query": "multiple_columns_90pct:*", "tags": ["generated", "exists", "column_kind:multiple_columns", "exists_selectivity:90%", "encoding:dense", "clauses:1", "clauses:low"]}
+{"query": "+optional_0d1pct:* +nested_filter_card10000:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:optional", "exists_selectivity:0.1%", "term_selectivity:0.01%", "encoding:sparse", "clauses:2", "clauses:low"]}
+{"query": "+multivalued_0d1pct:* +nested_filter_card10000:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multivalued", "exists_selectivity:0.1%", "term_selectivity:0.01%", "encoding:sparse", "clauses:2", "clauses:low"]}
+{"query": "+multiple_columns_0d1pct:* +nested_filter_card10000:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multiple_columns", "exists_selectivity:0.1%", "term_selectivity:0.01%", "encoding:sparse", "clauses:2", "clauses:low"]}
+{"query": "+optional_0d1pct:* +nested_filter_card100:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:optional", "exists_selectivity:0.1%", "term_selectivity:1%", "encoding:sparse", "clauses:2", "clauses:low"]}
+{"query": "+multivalued_0d1pct:* +nested_filter_card100:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multivalued", "exists_selectivity:0.1%", "term_selectivity:1%", "encoding:sparse", "clauses:2", "clauses:low"]}
+{"query": "+multiple_columns_0d1pct:* +nested_filter_card100:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multiple_columns", "exists_selectivity:0.1%", "term_selectivity:1%", "encoding:sparse", "clauses:2", "clauses:low"]}
+{"query": "+optional_0d1pct:* +nested_filter_card2:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:optional", "exists_selectivity:0.1%", "term_selectivity:50%", "encoding:sparse", "clauses:2", "clauses:low"]}
+{"query": "+multivalued_0d1pct:* +nested_filter_card2:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multivalued", "exists_selectivity:0.1%", "term_selectivity:50%", "encoding:sparse", "clauses:2", "clauses:low"]}
+{"query": "+multiple_columns_0d1pct:* +nested_filter_card2:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multiple_columns", "exists_selectivity:0.1%", "term_selectivity:50%", "encoding:sparse", "clauses:2", "clauses:low"]}
+{"query": "+optional_10pct:* +nested_filter_card10000:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:optional", "exists_selectivity:10%", "term_selectivity:0.01%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+multivalued_10pct:* +nested_filter_card10000:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multivalued", "exists_selectivity:10%", "term_selectivity:0.01%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+multiple_columns_10pct:* +nested_filter_card10000:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multiple_columns", "exists_selectivity:10%", "term_selectivity:0.01%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+optional_10pct:* +nested_filter_card100:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:optional", "exists_selectivity:10%", "term_selectivity:1%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+multivalued_10pct:* +nested_filter_card100:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multivalued", "exists_selectivity:10%", "term_selectivity:1%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+multiple_columns_10pct:* +nested_filter_card100:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multiple_columns", "exists_selectivity:10%", "term_selectivity:1%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+optional_10pct:* +nested_filter_card2:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:optional", "exists_selectivity:10%", "term_selectivity:50%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+multivalued_10pct:* +nested_filter_card2:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multivalued", "exists_selectivity:10%", "term_selectivity:50%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+multiple_columns_10pct:* +nested_filter_card2:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multiple_columns", "exists_selectivity:10%", "term_selectivity:50%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+optional_90pct:* +nested_filter_card10000:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:optional", "exists_selectivity:90%", "term_selectivity:0.01%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+multivalued_90pct:* +nested_filter_card10000:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multivalued", "exists_selectivity:90%", "term_selectivity:0.01%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+multiple_columns_90pct:* +nested_filter_card10000:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multiple_columns", "exists_selectivity:90%", "term_selectivity:0.01%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+optional_90pct:* +nested_filter_card100:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:optional", "exists_selectivity:90%", "term_selectivity:1%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+multivalued_90pct:* +nested_filter_card100:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multivalued", "exists_selectivity:90%", "term_selectivity:1%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+multiple_columns_90pct:* +nested_filter_card100:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multiple_columns", "exists_selectivity:90%", "term_selectivity:1%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+optional_90pct:* +nested_filter_card2:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:optional", "exists_selectivity:90%", "term_selectivity:50%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+multivalued_90pct:* +nested_filter_card2:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multivalued", "exists_selectivity:90%", "term_selectivity:50%", "encoding:dense", "clauses:2", "clauses:low"]}
+{"query": "+multiple_columns_90pct:* +nested_filter_card2:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multiple_columns", "exists_selectivity:90%", "term_selectivity:50%", "encoding:dense", "clauses:2", "clauses:low"]}

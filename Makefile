@@ -1,4 +1,6 @@
 CORPUS := $(shell pwd)/corpus.json
+WIKI_JSON := $(shell pwd)/wiki-articles.json
+CORPUS_TRANSFORM := tools/corpus_transform/target/release/corpus_transform
 export
 
 WIKI_SRC = "https://www.dropbox.com/s/wwnfnu441w1ec9p/wiki-articles.json.bz2"
@@ -20,9 +22,17 @@ help:
 
 all: index
 
-corpus:
+$(CORPUS_TRANSFORM): tools/corpus_transform/Cargo.toml tools/corpus_transform/src/main.rs
+	@echo "--- Building corpus_transform ---"
+	@cd tools/corpus_transform && cargo build --release
+
+$(WIKI_JSON):
 	@echo "--- Downloading $(WIKI_SRC) ---"
-	@curl -# -L "$(WIKI_SRC)" | bunzip2 -c | python3 corpus_transform.py > $(CORPUS)
+	@curl -# -L "$(WIKI_SRC)" | bunzip2 -c > $(WIKI_JSON).tmp && mv $(WIKI_JSON).tmp $(WIKI_JSON)
+
+corpus: $(WIKI_JSON) $(CORPUS_TRANSFORM)
+	@echo "--- Transforming corpus ---"
+	@$(CORPUS_TRANSFORM) < $(WIKI_JSON) > $(CORPUS).tmp && mv $(CORPUS).tmp $(CORPUS)
 
 clean:
 	@echo "--- Cleaning directories ---"

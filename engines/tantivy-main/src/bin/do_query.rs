@@ -2,8 +2,7 @@
 extern crate tantivy;
 
 use tantivy::collector::{Collector, Count, SegmentCollector, TopDocs};
-use tantivy::query::{QueryParser, Weight};
-use tantivy::tokenizer::TokenizerManager;
+use tantivy::query::{BooleanQuery, ConstScoreQuery, ExistsQuery, Query, QueryParser, Weight};
 use tantivy::{DocId, Index, Order, Score, SegmentReader, TERMINATED};
 
 use std::collections::BinaryHeap;
@@ -137,14 +136,50 @@ impl Collector for UnoptimizedCount {
     }
 }
 
+fn parse_query(query_parser: &QueryParser, expression: &str) -> tantivy::Result<Box<dyn Query>> {
+    if let Some(parsed) = parse_compatible_exists_expression(query_parser, expression)? {
+        return Ok(parsed);
+    }
+    Ok(query_parser.parse_query(expression)?)
+}
+
+fn parse_compatible_exists_expression(
+    query_parser: &QueryParser,
+    expression: &str,
+) -> tantivy::Result<Option<Box<dyn Query>>> {
+    if let Some(field) = expression.strip_suffix(":*") {
+        if !field.is_empty() && !field.chars().any(char::is_whitespace) {
+            return Ok(Some(Box::new(ExistsQuery::new(field.to_string(), true))));
+        }
+    }
+
+    let required_expression = match expression.strip_prefix('+') {
+        Some(rest) => rest,
+        None => return Ok(None),
+    };
+    let (field, other_clause) = match required_expression.split_once(":* +") {
+        Some(parts) => parts,
+        None => return Ok(None),
+    };
+    if field.is_empty() || field.chars().any(char::is_whitespace) {
+        return Ok(None);
+    }
+    let other_clause = other_clause
+        .strip_prefix('(')
+        .and_then(|clause| clause.strip_suffix(')'))
+        .unwrap_or(other_clause);
+    let other_query = parse_query(query_parser, other_clause)?;
+    Ok(Some(Box::new(BooleanQuery::intersection(vec![
+        Box::new(ExistsQuery::new(field.to_string(), true)),
+        other_query,
+    ]))))
+}
+
 fn main_inner(index_dir: &Path) -> tantivy::Result<()> {
     let index = Index::open_in_dir(index_dir).expect("failed to open index");
-    let text_field = index.schema().get_field("text").expect("no all field?!");
-    let query_parser = QueryParser::new(
-        index.schema(),
-        vec![text_field],
-        TokenizerManager::default(),
-    );
+    let body_field = index.schema().get_field("body").expect("no body field?!");
+    let mut query_parser = QueryParser::for_index(&index, vec![body_field]);
+    query_parser.allow_regexes();
     let reader = index.reader()?;
     let searcher = reader.searcher();
 
@@ -158,7 +193,7 @@ fn main_inner(index_dir: &Path) -> tantivy::Result<()> {
             "Expected a line in the format <COMMAND> query."
         );
         let command = fields[0];
-        let query = query_parser.parse_query(fields[1])?;
+        let query = parse_query(&query_parser, fields[1])?;
         let count;
         match command {
             "COUNT" => {
@@ -216,6 +251,18 @@ fn main_inner(index_dir: &Path) -> tantivy::Result<()> {
             "TOP_1000_FF" => {
                 let _top_k = searcher.search(&query, &TopDocs::with_limit(1000).order_by_fast_field::<u64>("sort_field", Order::Desc))?;
                 count = 1;
+            }
+            "CONST_TOP_100" => {
+                let const_query = ConstScoreQuery::new(query, 1.0);
+                let _top_k =
+                    searcher.search(&const_query, &TopDocs::with_limit(100).order_by_score())?;
+                count = 1;
+            }
+            "CONST_TOP_100_COUNT" => {
+                let const_query = ConstScoreQuery::new(query, 1.0);
+                let (_top_k, count_) = searcher
+                    .search(&const_query, &(TopDocs::with_limit(100).order_by_score(), Count))?;
+                count = count_;
             }
             "DEBUG_TOP_10" => {
                 let weight = query.weight(tantivy::query::EnableScoring::enabled_from_searcher(

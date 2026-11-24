@@ -9,7 +9,7 @@ index: idx
 serve: target/release/do_query
 	@target/release/do_query idx
 
-target/release/%:
+target/release/%: src/bin/%.rs Cargo.toml
 	@echo "\n\n\n--- Building tantivy's binary ---"
 	@RUSTFLAGS='-C target-cpu=native' cargo build --release --bin $(notdir $@)
 

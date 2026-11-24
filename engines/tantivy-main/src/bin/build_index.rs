@@ -2,7 +2,7 @@ use futures::executor::block_on;
 use std::env;
 use std::io::BufRead;
 use std::path::Path;
-use tantivy::schema::{Schema, STORED, TEXT, FAST};
+use tantivy::schema::{Schema, FAST, INDEXED, STORED, STRING, TEXT};
 use tantivy::{Index, IndexWriter, TantivyDocument};
 
 fn main() {
@@ -13,8 +13,38 @@ fn main() {
 fn create_schema() -> Schema {
     let mut schema_builder = Schema::builder();
     schema_builder.add_text_field("id", STORED);
-    schema_builder.add_text_field("text", TEXT);
+    schema_builder.add_text_field("title", TEXT);
+    schema_builder.add_text_field("body", TEXT);
+    schema_builder.add_text_field("log_message", TEXT);
     schema_builder.add_u64_field("sort_field", FAST);
+    schema_builder.add_u64_field("num_rand", INDEXED);
+    schema_builder.add_u64_field("num_asc", INDEXED);
+    schema_builder.add_u64_field("num_rand_fast", INDEXED | FAST);
+    schema_builder.add_u64_field("num_asc_fast", INDEXED | FAST);
+    schema_builder.add_date_field("date_asc", INDEXED | FAST);
+    schema_builder.add_date_field("date_noisy_asc", INDEXED | FAST);
+    for field in [
+        "str_unique",
+        "str_uniform_card10",
+        "str_zipf_card10",
+        "str_uniform_card100",
+        "str_uniform_card1000",
+        "str_uniform_card10000",
+        "str_zipf_card10000",
+        "nested_filter_card1",
+        "nested_filter_card2",
+        "nested_filter_card10",
+        "nested_filter_card100",
+        "nested_filter_card1000",
+        "nested_filter_card10000",
+    ] {
+        schema_builder.add_text_field(field, STRING | FAST);
+    }
+    for suffix in ["0d1pct", "10pct", "90pct"] {
+        schema_builder.add_u64_field(&format!("optional_{suffix}"), FAST);
+        schema_builder.add_u64_field(&format!("multivalued_{suffix}"), FAST);
+        schema_builder.add_json_field(&format!("multiple_columns_{suffix}"), TEXT | FAST);
+    }
     schema_builder.build()
 }
 
