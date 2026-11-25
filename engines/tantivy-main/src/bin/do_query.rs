@@ -240,6 +240,10 @@ fn main_inner(index_dir: &Path) -> tantivy::Result<()> {
                     .search(&query, &(TopDocs::with_limit(1000).order_by_score(), Count))?;
                 count = count_;
             }
+            "TOP_1_FF" => {
+                let _top_k = searcher.search(&query, &TopDocs::with_limit(1).order_by_fast_field::<u64>("sort_field", Order::Desc))?;
+                count = 1;
+            }
             "TOP_10_FF" => {
                 let _top_k = searcher.search(&query, &TopDocs::with_limit(10).order_by_fast_field::<u64>("sort_field", Order::Desc))?;
                 count = 1;
@@ -251,6 +255,26 @@ fn main_inner(index_dir: &Path) -> tantivy::Result<()> {
             "TOP_1000_FF" => {
                 let _top_k = searcher.search(&query, &TopDocs::with_limit(1000).order_by_fast_field::<u64>("sort_field", Order::Desc))?;
                 count = 1;
+            }
+            "TOP_10_FF_COUNT" => {
+                let (_top_k, count_) = searcher.search(
+                    &query,
+                    &(
+                        TopDocs::with_limit(10).order_by_fast_field::<u64>("sort_field", Order::Desc),
+                        Count,
+                    ),
+                )?;
+                count = count_;
+            }
+            "TOP_100_FF_COUNT" => {
+                let (_top_k, count_) = searcher.search(
+                    &query,
+                    &(
+                        TopDocs::with_limit(100).order_by_fast_field::<u64>("sort_field", Order::Desc),
+                        Count,
+                    ),
+                )?;
+                count = count_;
             }
             "DEBUG_TOP_10" => {
                 let weight = query.weight(tantivy::query::EnableScoring::enabled_from_searcher(

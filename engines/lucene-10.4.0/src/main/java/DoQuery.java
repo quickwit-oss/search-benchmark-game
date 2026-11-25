@@ -4,26 +4,41 @@ import java.io.InputStreamReader;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.apache.lucene.analysis.Analyzer;
+import org.apache.lucene.analysis.TokenStream;
+import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
 import org.apache.lucene.document.LongPoint;
 import org.apache.lucene.document.NumericDocValuesField;
 import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.IndexReader;
+import org.apache.lucene.index.MultiTerms;
+import org.apache.lucene.index.Term;
+import org.apache.lucene.index.Terms;
+import org.apache.lucene.index.TermsEnum;
 import org.apache.lucene.queryparser.classic.ParseException;
 import org.apache.lucene.queryparser.classic.QueryParser;
 import org.apache.lucene.search.BooleanClause;
 import org.apache.lucene.search.BooleanQuery;
 import org.apache.lucene.search.FieldExistsQuery;
 import org.apache.lucene.search.IndexSearcher;
+import org.apache.lucene.search.MatchNoDocsQuery;
+import org.apache.lucene.search.MultiPhraseQuery;
 import org.apache.lucene.search.Query;
+import org.apache.lucene.search.QueryVisitor;
 import org.apache.lucene.search.Sort;
 import org.apache.lucene.search.SortField;
 import org.apache.lucene.search.TopFieldCollectorManager;
 import org.apache.lucene.search.TopScoreDocCollectorManager;
 import org.apache.lucene.search.similarities.BM25Similarity;
 import org.apache.lucene.store.FSDirectory;
+import org.apache.lucene.util.BytesRef;
+import org.apache.lucene.util.StringHelper;
 
 public class DoQuery {
 
@@ -31,10 +46,115 @@ public class DoQuery {
     private static final Set<String> LONG_FAST_FIELDS = Set.of("num_rand_fast", "num_asc_fast", "sort_field");
     private static final Set<String> DATE_FIELDS = Set.of("date_asc", "date_noisy_asc");
 
+    private static final String PHRASE_PREFIX_MARKER = "__PHRASE_PREFIX__";
+    private static final Pattern PHRASE_PREFIX_SYNTAX = Pattern.compile("\"([^\"]+)\"\\*");
+    private static final int PHRASE_PREFIX_MAX_EXPANSIONS = 50;
+
+    static final class PhrasePrefixQuery extends Query {
+        private final String field;
+        private final List<String> exactTerms;
+        private final String lastPrefix;
+        private final int maxExpansions;
+
+        PhrasePrefixQuery(String field, List<String> exactTerms, String lastPrefix, int maxExpansions) {
+            this.field = field;
+            this.exactTerms = exactTerms;
+            this.lastPrefix = lastPrefix;
+            this.maxExpansions = maxExpansions;
+        }
+
+        @Override
+        public Query rewrite(IndexSearcher searcher) throws IOException {
+            Terms terms = MultiTerms.getTerms(searcher.getIndexReader(), field);
+            if (terms == null) {
+                return new MatchNoDocsQuery();
+            }
+            BytesRef prefixBytes = new BytesRef(lastPrefix);
+            TermsEnum termsEnum = terms.iterator();
+            List<Term> expanded = new ArrayList<>();
+            if (termsEnum.seekCeil(prefixBytes) != TermsEnum.SeekStatus.END) {
+                BytesRef current = termsEnum.term();
+                while (current != null
+                        && StringHelper.startsWith(current, prefixBytes)
+                        && expanded.size() < maxExpansions) {
+                    expanded.add(new Term(field, BytesRef.deepCopyOf(current)));
+                    current = termsEnum.next();
+                }
+            }
+            if (expanded.isEmpty()) {
+                return new MatchNoDocsQuery();
+            }
+            MultiPhraseQuery.Builder builder = new MultiPhraseQuery.Builder();
+            for (String exact : exactTerms) {
+                builder.add(new Term(field, exact));
+            }
+            builder.add(expanded.toArray(new Term[0]));
+            return builder.build();
+        }
+
+        @Override
+        public void visit(QueryVisitor visitor) {
+            if (visitor.acceptField(field)) {
+                visitor.visitLeaf(this);
+            }
+        }
+
+        @Override
+        public String toString(String f) {
+            return field + ":\"" + String.join(" ", exactTerms) + " " + lastPrefix + "\"*";
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof PhrasePrefixQuery other)) return false;
+            return maxExpansions == other.maxExpansions
+                    && field.equals(other.field)
+                    && exactTerms.equals(other.exactTerms)
+                    && lastPrefix.equals(other.lastPrefix);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(field, exactTerms, lastPrefix, maxExpansions);
+        }
+    }
+
     static class BenchmarkQueryParser extends QueryParser {
         BenchmarkQueryParser(String defaultField, Analyzer analyzer) {
             super(defaultField, analyzer);
             setAllowLeadingWildcard(true);
+        }
+
+        @Override
+        public Query parse(String query) throws ParseException {
+            String rewritten = PHRASE_PREFIX_SYNTAX.matcher(query).replaceAll("\"" + PHRASE_PREFIX_MARKER + "$1\"");
+            return super.parse(rewritten);
+        }
+
+        @Override
+        protected Query getFieldQuery(String field, String queryText, int slop) throws ParseException {
+            if (queryText.startsWith(PHRASE_PREFIX_MARKER)) {
+                String raw = queryText.substring(PHRASE_PREFIX_MARKER.length());
+                List<String> tokens = new ArrayList<>();
+                try (TokenStream ts = getAnalyzer().tokenStream(field, raw)) {
+                    CharTermAttribute attr = ts.addAttribute(CharTermAttribute.class);
+                    ts.reset();
+                    while (ts.incrementToken()) {
+                        tokens.add(attr.toString());
+                    }
+                    ts.end();
+                } catch (IOException e) {
+                    throw new ParseException("Failed to analyze phrase prefix: " + e.getMessage());
+                }
+                if (tokens.size() < 2) {
+                    throw new ParseException("Phrase prefix requires at least 2 terms: " + raw);
+                }
+                List<String> exact = tokens.subList(0, tokens.size() - 1);
+                String prefix = tokens.get(tokens.size() - 1);
+                return new PhrasePrefixQuery(field, List.copyOf(exact), prefix, PHRASE_PREFIX_MAX_EXPANSIONS);
+            }
+            return super.getFieldQuery(field, queryText, slop);
         }
 
         private Query buildExistsQuery(String field) {
@@ -146,6 +266,12 @@ public class DoQuery {
                 case "TOP_1000_COUNT":
                     count = searcher.search(query, new TopScoreDocCollectorManager(1000, null, Integer.MAX_VALUE, false)).totalHits.value();
                     break;
+                case "TOP_1_FF": {
+                    Sort sort = new Sort(new SortField("sort_field", SortField.Type.LONG, true));
+                    searcher.search(query, new TopFieldCollectorManager(sort, 1, null, 1, false));
+                    count = 1;
+                    break;
+                }
                 case "TOP_10_FF": {
                     Sort sort = new Sort(new SortField("sort_field", SortField.Type.LONG, true));
                     searcher.search(query, new TopFieldCollectorManager(sort, 10, null, 10, false));
@@ -162,6 +288,16 @@ public class DoQuery {
                     Sort sort = new Sort(new SortField("sort_field", SortField.Type.LONG, true));
                     searcher.search(query, new TopFieldCollectorManager(sort, 1000, null, 1000, false));
                     count = 1;
+                    break;
+                }
+                case "TOP_10_FF_COUNT": {
+                    Sort sort = new Sort(new SortField("sort_field", SortField.Type.LONG, true));
+                    count = searcher.search(query, new TopFieldCollectorManager(sort, 10, null, Integer.MAX_VALUE, false)).totalHits.value();
+                    break;
+                }
+                case "TOP_100_FF_COUNT": {
+                    Sort sort = new Sort(new SortField("sort_field", SortField.Type.LONG, true));
+                    count = searcher.search(query, new TopFieldCollectorManager(sort, 100, null, Integer.MAX_VALUE, false)).totalHits.value();
                     break;
                 }
                 default:
