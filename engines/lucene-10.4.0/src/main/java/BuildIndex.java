@@ -92,6 +92,8 @@ public class BuildIndex {
                     final TextField titleField = new TextField("title", "", Field.Store.NO);
                     final TextField bodyField = new TextField("body", "", Field.Store.NO);
                     final TextField logMessageField = new TextField("log_message", "", Field.Store.NO);
+                    final TextField termUniformField = new TextField("term_uniform", "", Field.Store.NO);
+                    final TextField termClusteredField = new TextField("term_clustered", "", Field.Store.NO);
                     final NumericDocValuesField sortField = new NumericDocValuesField("sort_field", 0L);
 
                     final LongPoint numRandField = new LongPoint("num_rand", 0L);
@@ -166,6 +168,18 @@ public class BuildIndex {
                         if (logVal != null && !logVal.isNull()) {
                             logMessageField.setStringValue(logVal.asString());
                             document.add(logMessageField);
+                        }
+
+                        final JsonValue termUniformVal = parsed.get("term_uniform");
+                        if (termUniformVal != null && !termUniformVal.isNull()) {
+                            termUniformField.setStringValue(termUniformVal.asString());
+                            document.add(termUniformField);
+                        }
+
+                        final JsonValue termClusteredVal = parsed.get("term_clustered");
+                        if (termClusteredVal != null && !termClusteredVal.isNull()) {
+                            termClusteredField.setStringValue(termClusteredVal.asString());
+                            document.add(termClusteredField);
                         }
 
                         sortField.setLongValue(parsed.getLong("sort_field", 0L));

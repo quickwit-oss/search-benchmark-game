@@ -16,6 +16,8 @@ fn create_schema() -> Schema {
     schema_builder.add_text_field("title", TEXT);
     schema_builder.add_text_field("body", TEXT);
     schema_builder.add_text_field("log_message", TEXT);
+    schema_builder.add_text_field("term_uniform", TEXT);
+    schema_builder.add_text_field("term_clustered", TEXT);
     schema_builder.add_u64_field("sort_field", FAST);
     schema_builder.add_u64_field("num_rand", INDEXED);
     schema_builder.add_u64_field("num_asc", INDEXED);

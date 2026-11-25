@@ -16,8 +16,25 @@ const LOG_MESSAGE_DOCUMENTS: u64 = 1_000_000;
 const EXTRA_UNION_STREAM_BASE: u64 = 100;
 const NESTED_FILTER_STREAM_BASE: u64 = 1_000;
 const EXISTS_STREAM_BASE: u64 = 2_000;
+const HITRATE_UNIFORM_STREAM_BASE: u64 = 3_000;
+const HITRATE_CLUSTERED_STREAM_BASE: u64 = 4_000;
 const SORT_FIELD_STREAM: u64 = 99;
 const STRING_VALUE_WIDTH: usize = 4;
+
+const CLUSTERED_CORPUS_DOCS: f64 = 5_000_000.0;
+const CLUSTERED_DRIFT_SCALE: f64 = 0.001;
+const CLUSTERED_OCTAVES: usize = 3;
+const CLUSTERED_SIGNAL_FRAC: f64 = 0.3;
+
+const HITRATE_TERMS: [(&str, f64); 7] = [
+    ("p0d01pct", 0.0001),
+    ("p0d1pct", 0.001),
+    ("p1pct", 0.01),
+    ("p10pct", 0.1),
+    ("p18pct", 0.18),
+    ("p50pct", 0.5),
+    ("p70pct", 0.7),
+];
 
 #[derive(Deserialize)]
 struct WikiDoc {
@@ -81,6 +98,10 @@ struct CorpusDoc<'a> {
     multivalued_90pct: Option<[u64; 2]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     multiple_columns_90pct: Option<MultipleColumnsValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    term_uniform: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    term_clustered: Option<&'a str>,
 }
 
 #[derive(Clone, Copy)]
@@ -174,7 +195,158 @@ fn exists_columns(
     (Some(doc_id), Some(multi), Some(multiple_columns))
 }
 
-fn build_corpus_doc<'a>(doc: &'a WikiDoc, body: &'a str, doc_id: u64) -> CorpusDoc<'a> {
+fn uniform_f64(doc_id: u64, stream: u64) -> f64 {
+    ((deterministic_hash(doc_id, stream) >> 11) as f64) * (1.0 / ((1u64 << 53) as f64))
+}
+
+fn standard_normal(doc_id: u64, stream_a: u64, stream_b: u64) -> f64 {
+    let u1 = 1.0 - uniform_f64(doc_id, stream_a); // strictly in (0, 1]
+    let u2 = uniform_f64(doc_id, stream_b);
+    (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+}
+
+/// Inverse standard-normal CDF via Acklam's rational approximation.
+fn inverse_normal_cdf(p: f64) -> f64 {
+    const A: [f64; 6] = [
+        -3.969683028665376e+01,
+        2.209460984245205e+02,
+        -2.759285104469687e+02,
+        1.383577518672690e+02,
+        -3.066479806614716e+01,
+        2.506628277459239e+00,
+    ];
+    const B: [f64; 5] = [
+        -5.447609879822406e+01,
+        1.615858368580409e+02,
+        -1.556989798598866e+02,
+        6.680131188771972e+01,
+        -1.328068155288572e+01,
+    ];
+    const C: [f64; 6] = [
+        -7.784894002430293e-03,
+        -3.223964580411365e-01,
+        -2.400758277161838e+00,
+        -2.549732539343734e+00,
+        4.374664141464968e+00,
+        2.938163982698783e+00,
+    ];
+    const D: [f64; 4] = [
+        7.784695709041462e-03,
+        3.224671290700398e-01,
+        2.445134137142996e+00,
+        3.754408661907416e+00,
+    ];
+    const P_LOW: f64 = 0.02425;
+    if p < P_LOW {
+        let q = (-2.0 * p.ln()).sqrt();
+        (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0)
+    } else if p <= 1.0 - P_LOW {
+        let q = p - 0.5;
+        let r = q * q;
+        (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
+            / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0)
+    } else {
+        let q = (-2.0 * (1.0 - p).ln()).sqrt();
+        -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0)
+    }
+}
+
+struct Ar1Octave {
+    rho: f64,
+    innovation_sd: f64,
+    state: f64,
+}
+
+struct ClusteredTermState {
+    token: &'static str,
+    threshold: f64,
+    octave_weight: f64,
+    noise_sd: f64,
+    stream_base: u64,
+    octaves: [Ar1Octave; CLUSTERED_OCTAVES],
+}
+
+impl ClusteredTermState {
+    fn new(token: &'static str, p_a: f64, stream_base: u64, num_docs: f64) -> Self {
+        let octaves = std::array::from_fn(|j| {
+            let len = (CLUSTERED_DRIFT_SCALE * num_docs / 4f64.powi(j as i32)).max(1.0);
+            let rho = (-1.0 / len).exp();
+            Ar1Octave {
+                rho,
+                innovation_sd: (1.0 - rho * rho).sqrt(),
+                state: 0.0,
+            }
+        });
+        Self {
+            token,
+            threshold: inverse_normal_cdf(1.0 - p_a),
+            octave_weight: (CLUSTERED_SIGNAL_FRAC / CLUSTERED_OCTAVES as f64).sqrt(),
+            noise_sd: (1.0 - CLUSTERED_SIGNAL_FRAC).sqrt(),
+            stream_base,
+            octaves,
+        }
+    }
+
+    fn next_hit(&mut self, doc_id: u64) -> bool {
+        let mut latent =
+            self.noise_sd * standard_normal(doc_id, self.stream_base, self.stream_base + 1);
+        for (j, octave) in self.octaves.iter_mut().enumerate() {
+            let s = self.stream_base + 2 + (j as u64) * 2;
+            let noise = octave.innovation_sd * standard_normal(doc_id, s, s + 1);
+            octave.state = octave.rho * octave.state + noise;
+            latent += self.octave_weight * octave.state;
+        }
+        latent > self.threshold
+    }
+}
+
+struct HitRateGenerator {
+    clustered: [ClusteredTermState; HITRATE_TERMS.len()],
+}
+
+impl HitRateGenerator {
+    fn new(num_docs: f64) -> Self {
+        let clustered = std::array::from_fn(|i| {
+            let (token, p_a) = HITRATE_TERMS[i];
+            ClusteredTermState::new(
+                token,
+                p_a,
+                HITRATE_CLUSTERED_STREAM_BASE + (i as u64) * 16,
+                num_docs,
+            )
+        });
+        Self { clustered }
+    }
+
+    fn fill(&mut self, doc_id: u64, uniform_out: &mut String, clustered_out: &mut String) {
+        uniform_out.clear();
+        clustered_out.clear();
+        for (i, &(token, p_a)) in HITRATE_TERMS.iter().enumerate() {
+            if uniform_f64(doc_id, HITRATE_UNIFORM_STREAM_BASE + i as u64) < p_a {
+                if !uniform_out.is_empty() {
+                    uniform_out.push(' ');
+                }
+                uniform_out.push_str(token);
+            }
+            if self.clustered[i].next_hit(doc_id) {
+                if !clustered_out.is_empty() {
+                    clustered_out.push(' ');
+                }
+                clustered_out.push_str(self.clustered[i].token);
+            }
+        }
+    }
+}
+
+fn build_corpus_doc<'a>(
+    doc: &'a WikiDoc,
+    body: &'a str,
+    doc_id: u64,
+    term_uniform: &'a str,
+    term_clustered: &'a str,
+) -> CorpusDoc<'a> {
     let random_value = deterministic_hash(doc_id, 0) % 1_000;
     let noise = (deterministic_hash(doc_id, 1) >> 63) * 500;
     let ascending_value = doc_id / 10_000 + noise;
@@ -286,6 +458,8 @@ fn build_corpus_doc<'a>(doc: &'a WikiDoc, body: &'a str, doc_id: u64) -> CorpusD
         optional_90pct,
         multivalued_90pct,
         multiple_columns_90pct,
+        term_uniform: (!term_uniform.is_empty()).then_some(term_uniform),
+        term_clustered: (!term_clustered.is_empty()).then_some(term_clustered),
     }
 }
 
@@ -297,6 +471,9 @@ fn main() -> io::Result<()> {
 
     let mut line = String::new();
     let mut normalized = String::new();
+    let mut term_uniform = String::with_capacity(64);
+    let mut term_clustered = String::with_capacity(64);
+    let mut hitrate_gen = HitRateGenerator::new(CLUSTERED_CORPUS_DOCS);
     let mut doc_id = 0u64;
 
     loop {
@@ -316,7 +493,8 @@ fn main() -> io::Result<()> {
         }
 
         normalize_text(&doc.body, &mut normalized);
-        let out_doc = build_corpus_doc(&doc, &normalized, doc_id);
+        hitrate_gen.fill(doc_id, &mut term_uniform, &mut term_clustered);
+        let out_doc = build_corpus_doc(&doc, &normalized, doc_id, &term_uniform, &term_clustered);
         serde_json::to_writer(&mut writer, &out_doc)
             .map_err(|err| io::Error::new(io::ErrorKind::Other, err))?;
         writer.write_all(b"\n")?;
@@ -446,5 +624,64 @@ mod tests {
         assert!((p_0d1 - 0.001).abs() < 0.00015, "0.1%: {p_0d1}");
         assert!((p_10 - 0.1).abs() < 0.005, "10%: {p_10}");
         assert!((p_90 - 0.9).abs() < 0.005, "90%: {p_90}");
+    }
+
+    #[test]
+    fn hitrate_uniform_and_clustered_terms_match_targets_and_clustering() {
+        const NUM_DOCS: u64 = 300_000;
+        let mut gen = HitRateGenerator::new(NUM_DOCS as f64);
+        let mut u_buf = String::new();
+        let mut c_buf = String::new();
+        let mut u_counts = [0usize; HITRATE_TERMS.len()];
+        let mut c_counts = [0usize; HITRATE_TERMS.len()];
+        let mut u_adj_10 = 0usize;
+        let mut c_adj_10 = 0usize;
+        let mut prev_u_10 = false;
+        let mut prev_c_10 = false;
+
+        for doc_id in 0..NUM_DOCS {
+            gen.fill(doc_id, &mut u_buf, &mut c_buf);
+            for (i, &(token, _)) in HITRATE_TERMS.iter().enumerate() {
+                let u_hit = u_buf.split(' ').any(|t| t == token);
+                let c_hit = c_buf.split(' ').any(|t| t == token);
+                if u_hit {
+                    u_counts[i] += 1;
+                }
+                if c_hit {
+                    c_counts[i] += 1;
+                }
+                if token == "p10pct" {
+                    if u_hit && prev_u_10 {
+                        u_adj_10 += 1;
+                    }
+                    if c_hit && prev_c_10 {
+                        c_adj_10 += 1;
+                    }
+                    prev_u_10 = u_hit;
+                    prev_c_10 = c_hit;
+                }
+            }
+        }
+
+        for (i, &(token, expected)) in HITRATE_TERMS.iter().enumerate() {
+            let u_actual = u_counts[i] as f64 / NUM_DOCS as f64;
+            let c_actual = c_counts[i] as f64 / NUM_DOCS as f64;
+            let u_tol = (expected * 0.25).max(0.0001);
+            let c_tol = (expected * 0.45).max(0.0002);
+            assert!(
+                (u_actual - expected).abs() < u_tol,
+                "uniform {token}: expected {expected}, got {u_actual}"
+            );
+            assert!(
+                (c_actual - expected).abs() < c_tol,
+                "clustered {token}: expected {expected}, got {c_actual}"
+            );
+        }
+
+        // At p=0.10 with CLUSTERED_SIGNAL_FRAC=0.3, bivariate normal P(hit_t & hit_{t-1}) ≈ 0.0198 vs uniform 0.01.
+        assert!(
+            c_adj_10 * 2 > u_adj_10 * 3,
+            "expected clustered p10pct to be burstier than uniform: clustered={c_adj_10}, uniform={u_adj_10}"
+        );
     }
 }
