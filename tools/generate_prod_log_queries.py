@@ -176,6 +176,21 @@ def build_queries() -> list[dict]:
         f'+{TS_10PCT} +{vals_or("str_uniform_card100", 0, 16)} -({not_terms} OR body:"united states" OR body:"new york" OR body:"world war" OR body:/.*observ.*/ OR body:/.*scopy/)',
         ["date_range", "negated", "nested_not", "wildcard", "phrase", "union", "shape_d", "ts_window:10%", "wikipedia"],
     )
+    not_terms_large = " OR ".join(
+        f"body:{w}"
+        for w in [
+            "war", "city", "church", "king", "school", "university", "music", "album",
+            "film", "football", "season", "league", "river", "county", "district", "village",
+            "station", "road", "bridge", "island", "mountain", "species", "genus", "family", "party",
+            "president", "minister", "government", "military", "army", "navy", "battle", "treaty",
+            "railway", "airport", "stadium", "museum", "library", "theatre", "hospital", "college",
+            "award", "medal", "championship", "tournament", "player", "coach", "singer", "actor", "writer",
+        ]
+    )
+    add(
+        f'+{TS_50PCT} +{vals_or("str_uniform_card1000", 0, 36)} -({not_terms_large} OR body:"united states" OR body:"new york" OR body:"world war" OR body:"high school" OR body:/.*observ.*/ OR body:/.*scopy/ OR body:/.*qwzxjv.*/)',
+        ["date_range", "negated", "nested_not", "wildcard", "phrase", "union", "shape_d", "ts_window:50%", "wikipedia"],
+    )
 
     # ------------------------------------------------------------------
     # 3. Wildcards (DFA regex syntax: infix, suffix, multi, prefix, mid)
