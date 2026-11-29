@@ -1,0 +1,39 @@
+{"query": "body:/[^a-m]+/", "tags": ["automaton", "regex", "char_class", "negated_class", "wikipedia"]}
+{"query": "body:/[^a-e]+/", "tags": ["automaton", "regex", "char_class", "negated_class", "wikipedia"]}
+{"query": "body:/[a-f]+/", "tags": ["automaton", "regex", "char_class", "wikipedia"]}
+{"query": "body:/[a-m]{6}/", "tags": ["automaton", "regex", "char_class", "fixed_len", "wikipedia"]}
+{"query": "body:/[a-z]{12}/", "tags": ["automaton", "regex", "char_class", "fixed_len", "wikipedia"]}
+{"query": "body:/[a-z]{18,30}/", "tags": ["automaton", "regex", "char_class", "min_len", "wikipedia"]}
+{"query": "body:/[a-f0-9]{8}/", "tags": ["automaton", "regex", "char_class", "hex", "fixed_len", "wikipedia"]}
+{"query": "body:/[0-9]+/", "tags": ["automaton", "regex", "char_class", "digits", "zero_hits", "wikipedia"]}
+{"query": "body:/[x-z]{6,10}/", "tags": ["automaton", "regex", "char_class", "zero_hits", "wikipedia"]}
+{"query": "body:/[^a-z0-9]+/", "tags": ["automaton", "regex", "char_class", "negated_class", "zero_hits", "wikipedia"]}
+{"query": "str_unique:/v[0-9]{4}/", "tags": ["automaton", "regex", "char_class", "digits", "fixed_len", "generated"]}
+{"query": "str_unique:/v[0-9]{6}/", "tags": ["automaton", "regex", "char_class", "digits", "fixed_len", "generated"]}
+{"query": "str_unique:/v[0-4]{6}/", "tags": ["automaton", "regex", "char_class", "digits", "fixed_len", "generated"]}
+{"query": "str_unique:/v[0-9]{2}00[0-9]{2}/", "tags": ["automaton", "regex", "char_class", "digits", "mid_anchor", "generated"]}
+{"query": "str_unique:/v(19[89]|20[0-2])[0-9]{3}/", "tags": ["automaton", "regex", "alternation", "digits", "generated"]}
+{"query": "str_unique:/[a-u].*/", "tags": ["automaton", "regex", "char_class", "zero_hits", "generated"]}
+{"query": "body:/(observ|astronom|telescop).*/", "tags": ["automaton", "regex", "alternation", "prefix", "wikipedia"]}
+{"query": "body:/(micro|macro|spectro|tele)scop.*/", "tags": ["automaton", "regex", "alternation", "prefix", "wikipedia"]}
+{"query": "body:/(alpha|beta|gamma|delta|epsilon|zeta|eta|theta).*/", "tags": ["automaton", "regex", "alternation", "prefix", "wikipedia"]}
+{"query": "body:/(qwzx|zxqv|vxzq).*/", "tags": ["automaton", "regex", "alternation", "prefix", "zero_hits", "wikipedia"]}
+{"query": "body:/a[a-z]{2}e[a-z]{2}i/", "tags": ["automaton", "regex", "mid_anchor", "fixed_len", "wikipedia"]}
+{"query": "body:/[a-c].*scopy/", "tags": ["automaton", "regex", "char_class", "suffix", "wikipedia"]}
+{"query": "body:/inter.*ing/", "tags": ["automaton", "regex", "mid_wildcard", "prefix", "wikipedia"]}
+{"query": "body:/t[aeiou]l[aeiou]sc.*/", "tags": ["automaton", "regex", "char_class", "prefix", "wikipedia"]}
+{"query": "body:telescope~1", "tags": ["automaton", "fuzzy", "fuzzy:1", "wikipedia"]}
+{"query": "body:telescope~2", "tags": ["automaton", "fuzzy", "fuzzy:2", "wikipedia"]}
+{"query": "body:observatory~1", "tags": ["automaton", "fuzzy", "fuzzy:1", "wikipedia"]}
+{"query": "body:observatory~2", "tags": ["automaton", "fuzzy", "fuzzy:2", "wikipedia"]}
+{"query": "body:chromosome~1", "tags": ["automaton", "fuzzy", "fuzzy:1", "wikipedia"]}
+{"query": "body:chromosome~2", "tags": ["automaton", "fuzzy", "fuzzy:2", "wikipedia"]}
+{"query": "body:qwzxjvk~1", "tags": ["automaton", "fuzzy", "fuzzy:1", "zero_hits", "wikipedia"]}
+{"query": "body:qwzxjvk~2", "tags": ["automaton", "fuzzy", "fuzzy:2", "zero_hits", "wikipedia"]}
+{"query": "title:telescope~1", "tags": ["automaton", "fuzzy", "fuzzy:1", "wikipedia"]}
+{"query": "title:telescope~2", "tags": ["automaton", "fuzzy", "fuzzy:2", "wikipedia"]}
+{"query": "+date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z] +body:/(observ|astronom|telescop).*/", "tags": ["automaton", "regex", "alternation", "date_range", "intersection", "wikipedia"]}
+{"query": "+date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z] +body:/[a-f0-9]{8}/", "tags": ["automaton", "regex", "char_class", "hex", "date_range", "intersection", "wikipedia"]}
+{"query": "+date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z] +body:telescope~1", "tags": ["automaton", "fuzzy", "fuzzy:1", "date_range", "intersection", "wikipedia"]}
+{"query": "+date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z] +body:telescope~2", "tags": ["automaton", "fuzzy", "fuzzy:2", "date_range", "intersection", "wikipedia"]}
+{"query": "body:/.*observ.*/ OR body:/.*astronom.*/ +(title:/.*scopy/ OR body:/.*scopy/)", "tags": ["automaton", "regex", "wildcard", "boolean", "multi_field", "wikipedia"]}

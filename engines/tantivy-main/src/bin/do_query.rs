@@ -2,8 +2,9 @@
 extern crate tantivy;
 
 use tantivy::collector::{Collector, Count, SegmentCollector, TopDocs};
-use tantivy::query::{BooleanQuery, ExistsQuery, Query, QueryParser, Weight};
-use tantivy::{DocId, Index, Order, Score, SegmentReader, TERMINATED};
+use tantivy::query::{BooleanQuery, ExistsQuery, FuzzyTermQuery, Query, QueryParser, Weight};
+use tantivy::schema::Schema;
+use tantivy::{DocId, Index, Order, Score, SegmentReader, Term, TERMINATED};
 
 use std::collections::BinaryHeap;
 use std::env;
@@ -136,14 +137,70 @@ impl Collector for UnoptimizedCount {
     }
 }
 
-fn parse_query(query_parser: &QueryParser, expression: &str) -> tantivy::Result<Box<dyn Query>> {
-    if let Some(parsed) = parse_compatible_exists_expression(query_parser, expression)? {
+fn parse_query(
+    schema: &Schema,
+    query_parser: &QueryParser,
+    expression: &str,
+) -> tantivy::Result<Box<dyn Query>> {
+    if let Some(parsed) = parse_compatible_exists_expression(schema, query_parser, expression)? {
+        return Ok(parsed);
+    }
+    if let Some(parsed) = parse_compatible_fuzzy_expression(schema, query_parser, expression)? {
         return Ok(parsed);
     }
     Ok(query_parser.parse_query(expression)?)
 }
 
+fn parse_single_fuzzy(schema: &Schema, expr: &str) -> tantivy::Result<Option<Box<dyn Query>>> {
+    if expr.chars().any(char::is_whitespace) {
+        return Ok(None);
+    }
+    let Some((field_term, dist_str)) = expr.rsplit_once('~') else {
+        return Ok(None);
+    };
+    let Ok(dist) = dist_str.parse::<u8>() else {
+        return Ok(None);
+    };
+    if dist == 0 || dist > 2 {
+        return Ok(None);
+    }
+    let Some((field_name, term_text)) = field_term.split_once(':') else {
+        return Ok(None);
+    };
+    let field = schema.get_field(field_name)?;
+    Ok(Some(Box::new(FuzzyTermQuery::new(
+        Term::from_field_text(field, term_text),
+        dist,
+        true,
+    ))))
+}
+
+fn parse_compatible_fuzzy_expression(
+    schema: &Schema,
+    query_parser: &QueryParser,
+    expression: &str,
+) -> tantivy::Result<Option<Box<dyn Query>>> {
+    if let Some(fuzzy) = parse_single_fuzzy(schema, expression)? {
+        return Ok(Some(fuzzy));
+    }
+    let Some(rest) = expression.strip_prefix('+') else {
+        return Ok(None);
+    };
+    let Some((first_clause, second_clause)) = rest.rsplit_once(" +") else {
+        return Ok(None);
+    };
+    let Some(fuzzy) = parse_single_fuzzy(schema, second_clause)? else {
+        return Ok(None);
+    };
+    let first_query = parse_query(schema, query_parser, first_clause)?;
+    Ok(Some(Box::new(BooleanQuery::intersection(vec![
+        first_query,
+        fuzzy,
+    ]))))
+}
+
 fn parse_compatible_exists_expression(
+    schema: &Schema,
     query_parser: &QueryParser,
     expression: &str,
 ) -> tantivy::Result<Option<Box<dyn Query>>> {
@@ -168,7 +225,7 @@ fn parse_compatible_exists_expression(
         .strip_prefix('(')
         .and_then(|clause| clause.strip_suffix(')'))
         .unwrap_or(other_clause);
-    let other_query = parse_query(query_parser, other_clause)?;
+    let other_query = parse_query(schema, query_parser, other_clause)?;
     Ok(Some(Box::new(BooleanQuery::intersection(vec![
         Box::new(ExistsQuery::new(field.to_string(), true)),
         other_query,
@@ -177,7 +234,8 @@ fn parse_compatible_exists_expression(
 
 fn main_inner(index_dir: &Path) -> tantivy::Result<()> {
     let index = Index::open_in_dir(index_dir).expect("failed to open index");
-    let body_field = index.schema().get_field("body").expect("no body field?!");
+    let schema = index.schema();
+    let body_field = schema.get_field("body").expect("no body field?!");
     let mut query_parser = QueryParser::for_index(&index, vec![body_field]);
     query_parser.allow_regexes();
     let reader = index.reader()?;
@@ -193,7 +251,7 @@ fn main_inner(index_dir: &Path) -> tantivy::Result<()> {
             "Expected a line in the format <COMMAND> query."
         );
         let command = fields[0];
-        let query = parse_query(&query_parser, fields[1])?;
+        let query = parse_query(&schema, &query_parser, fields[1])?;
         let count;
         match command {
             "COUNT" => {
