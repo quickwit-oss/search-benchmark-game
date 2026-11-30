@@ -18,8 +18,20 @@ const NESTED_FILTER_STREAM_BASE: u64 = 1_000;
 const EXISTS_STREAM_BASE: u64 = 2_000;
 const HITRATE_UNIFORM_STREAM_BASE: u64 = 3_000;
 const HITRATE_CLUSTERED_STREAM_BASE: u64 = 4_000;
+const ALNUM_STREAM_BASE: u64 = 5_000;
+const ALNUM_CARDINALITY: u64 = 1_000_000;
 const SORT_FIELD_STREAM: u64 = 99;
 const STRING_VALUE_WIDTH: usize = 4;
+
+const ALNUM_PREFIXES: [&str; 25] = [
+    "api", "app", "auth", "cache", "db", "edge", "env", "gw", "host", "idx", "job", "k8s", "log",
+    "mem", "net", "node", "pod", "req", "rpc", "svc", "tag", "uid", "url", "usr", "web",
+];
+const ALNUM_MIDS: [&str; 25] = [
+    "alpha", "beta", "core", "data", "east", "fast", "grid", "hash", "init", "join", "kern",
+    "link", "main", "norm", "open", "pool", "quad", "root", "sync", "task", "unit", "view", "west",
+    "xmit", "zone",
+];
 
 const CLUSTERED_CORPUS_DOCS: f64 = 5_000_000.0;
 const CLUSTERED_DRIFT_SCALE: f64 = 0.001;
@@ -68,6 +80,7 @@ struct CorpusDoc<'a> {
     date_asc: String,
     date_noisy_asc: String,
     str_unique: String,
+    str_alnum: String,
     str_uniform_card10: String,
     str_zipf_card10: String,
     str_uniform_card100: String,
@@ -147,6 +160,33 @@ fn scenario_value(
 
 fn format_string_value(value: u64) -> String {
     format!("v{value:0>width$}", width = STRING_VALUE_WIDTH)
+}
+
+/// Deterministic log-like alphanumeric key with 1M cardinality:
+/// ~95% contain digits at early, middle, or late depths; ~5% contain no digits
+/// (testing `[^0-9]+` automaton pruning across digit-heavy vocabularies).
+fn format_alnum_value(key_id: u64) -> String {
+    let h = deterministic_hash(key_id, ALNUM_STREAM_BASE + 1);
+    let prefix = ALNUM_PREFIXES[(h as usize) % ALNUM_PREFIXES.len()];
+    let mid = ALNUM_MIDS[((h >> 16) as usize) % ALNUM_MIDS.len()];
+    if key_id % 20 == 0 {
+        let mut tail = [0u8; 6];
+        let mut v = key_id / 20;
+        for b in tail.iter_mut().rev() {
+            *b = b'a' + (v % 26) as u8;
+            v /= 26;
+        }
+        let tail_str = std::str::from_utf8(&tail).expect("ascii letters");
+        format!("{prefix}_{mid}_{tail_str}")
+    } else {
+        let d5 = (h >> 32) % 100_000;
+        let d2 = (h >> 48) % 100;
+        match key_id % 3 {
+            0 => format!("{prefix}_{mid}_{d5:05}"),
+            1 => format!("{prefix}_{:03}_{mid}_{d2:02}", d5 % 1_000),
+            _ => format!("{prefix}{d2:02}_{mid}_x{:04x}", (h >> 20) & 0xffff),
+        }
+    }
 }
 
 fn normalize_text(input: &str, out: &mut String) {
@@ -377,6 +417,12 @@ fn build_corpus_doc<'a>(
         date_asc: format_utc_date_from_2000(ascending_day),
         date_noisy_asc: format_utc_date_from_2000(noisy_ascending_day),
         str_unique: format_string_value(doc_id),
+        str_alnum: format_alnum_value(scenario_value(
+            ValueDistribution::Uniform,
+            doc_id,
+            ALNUM_CARDINALITY,
+            ALNUM_STREAM_BASE,
+        )),
         str_uniform_card10: format_string_value(scenario_value(
             ValueDistribution::Uniform,
             doc_id,
@@ -682,6 +728,31 @@ mod tests {
         assert!(
             c_adj_10 * 2 > u_adj_10 * 3,
             "expected clustered p10pct to be burstier than uniform: clustered={c_adj_10}, uniform={u_adj_10}"
+        );
+    }
+
+    #[test]
+    fn str_alnum_is_mostly_digits_with_pure_alpha_slice() {
+        const SAMPLE: u64 = 100_000;
+        let mut without_digits = 0u64;
+        let mut unique = HashSet::with_capacity(SAMPLE as usize);
+        for key_id in 0..SAMPLE {
+            let val = format_alnum_value(key_id);
+            if !val.bytes().any(|b| b.is_ascii_digit()) {
+                without_digits += 1;
+            }
+            unique.insert(val);
+        }
+        // 5% of key_ids have no generated digits; 24/25 prefixes also have no digit (all except "k8s") -> ~4.8%.
+        let frac = without_digits as f64 / SAMPLE as f64;
+        assert!(
+            (frac - 0.048).abs() < 0.005,
+            "expected ~4.8% digit-free str_alnum keys, got {frac:.4}"
+        );
+        assert!(
+            unique.len() as u64 > SAMPLE * 95 / 100,
+            "expected high uniqueness in str_alnum sample, got {}",
+            unique.len()
         );
     }
 }

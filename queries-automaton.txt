@@ -14,6 +14,14 @@
 {"query": "str_unique:/v[0-9]{2}00[0-9]{2}/", "tags": ["automaton", "regex", "char_class", "digits", "mid_anchor", "generated"]}
 {"query": "str_unique:/v(19[89]|20[0-2])[0-9]{3}/", "tags": ["automaton", "regex", "alternation", "digits", "generated"]}
 {"query": "str_unique:/[a-u].*/", "tags": ["automaton", "regex", "char_class", "zero_hits", "generated"]}
+{"query": "str_unique:/[^0-9]+/", "tags": ["automaton", "regex", "char_class", "negated_class", "digits", "zero_hits", "generated"]}
+{"query": "str_alnum:/[^0-9]+/", "tags": ["automaton", "regex", "char_class", "negated_class", "digits", "alnum", "generated"]}
+{"query": "str_alnum:/api_[^0-9]+/", "tags": ["automaton", "regex", "char_class", "negated_class", "prefix", "digits", "alnum", "generated"]}
+{"query": "str_alnum:/[^0-9]{15,}/", "tags": ["automaton", "regex", "char_class", "negated_class", "min_len", "digits", "alnum", "generated"]}
+{"query": "str_alnum:/[a-z]+_[a-z]+_[0-9]{5}/", "tags": ["automaton", "regex", "char_class", "digits", "alnum", "generated"]}
+{"query": "str_alnum:/[a-z]+_[0-9]{3}_[a-z]+_[0-9]{2}/", "tags": ["automaton", "regex", "char_class", "digits", "mid_anchor", "alnum", "generated"]}
+{"query": "str_alnum:/(api|auth|cache|node)_[a-z]+_[a-z]{6}/", "tags": ["automaton", "regex", "alternation", "alnum", "generated"]}
+{"query": "+date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z] +str_alnum:/[^0-9]+/", "tags": ["automaton", "regex", "char_class", "negated_class", "digits", "alnum", "date_range", "intersection", "generated"]}
 {"query": "body:/(observ|astronom|telescop).*/", "tags": ["automaton", "regex", "alternation", "prefix", "wikipedia"]}
 {"query": "body:/(micro|macro|spectro|tele)scop.*/", "tags": ["automaton", "regex", "alternation", "prefix", "wikipedia"]}
 {"query": "body:/(alpha|beta|gamma|delta|epsilon|zeta|eta|theta).*/", "tags": ["automaton", "regex", "alternation", "prefix", "wikipedia"]}

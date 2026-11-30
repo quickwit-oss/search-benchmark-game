@@ -27,6 +27,7 @@ fn create_schema() -> Schema {
     schema_builder.add_date_field("date_noisy_asc", INDEXED | FAST);
     for field in [
         "str_unique",
+        "str_alnum",
         "str_uniform_card10",
         "str_zipf_card10",
         "str_uniform_card100",

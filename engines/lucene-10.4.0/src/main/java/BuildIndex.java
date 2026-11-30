@@ -44,6 +44,7 @@ public class BuildIndex {
 
     static final String[] KEYWORD_FIELDS = {
         "str_unique",
+        "str_alnum",
         "str_uniform_card10",
         "str_zipf_card10",
         "str_uniform_card100",
