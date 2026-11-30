@@ -20,6 +20,8 @@ const HITRATE_UNIFORM_STREAM_BASE: u64 = 3_000;
 const HITRATE_CLUSTERED_STREAM_BASE: u64 = 4_000;
 const ALNUM_STREAM_BASE: u64 = 5_000;
 const ALNUM_CARDINALITY: u64 = 1_000_000;
+const UUID_V7_STREAM_BASE: u64 = 6_000;
+const UUID_V7_EPOCH_MS: u64 = 1_735_689_600_000; // 2025-01-01T00:00:00Z
 const SORT_FIELD_STREAM: u64 = 99;
 const STRING_VALUE_WIDTH: usize = 4;
 
@@ -160,6 +162,22 @@ fn scenario_value(
 
 fn format_string_value(value: u64) -> String {
     format!("v{value:0>width$}", width = STRING_VALUE_WIDTH)
+}
+
+/// Deterministic RFC 9562 UUIDv7 (`xxxxxxxx-xxxx-7xxx-[89ab]xxx-xxxxxxxxxxxx`)
+/// with a ~10 ms/doc time-ordered prefix (~14 hours across 5M docs) and
+/// 74 bits of deterministic random hex payload.
+fn format_uuid_v7(doc_id: u64) -> String {
+    let jitter = deterministic_hash(doc_id, UUID_V7_STREAM_BASE) % 20;
+    let ts_ms = UUID_V7_EPOCH_MS + doc_id * 10 + jitter;
+    let h1 = deterministic_hash(doc_id, UUID_V7_STREAM_BASE + 1);
+    let h2 = deterministic_hash(doc_id, UUID_V7_STREAM_BASE + 2);
+    let ts_hi = (ts_ms >> 16) as u32;
+    let ts_lo = (ts_ms & 0xffff) as u16;
+    let ver_rand_a = 0x7000 | ((h1 & 0x0fff) as u16);
+    let var_rand_b_hi = 0x8000 | (((h1 >> 12) & 0x3fff) as u16);
+    let rand_b_lo = h2 & 0x0000_ffff_ffff_ffff;
+    format!("{ts_hi:08x}-{ts_lo:04x}-{ver_rand_a:04x}-{var_rand_b_hi:04x}-{rand_b_lo:012x}")
 }
 
 /// Deterministic log-like alphanumeric key with 1M cardinality:
@@ -416,7 +434,7 @@ fn build_corpus_doc<'a>(
         num_asc_fast: ascending_value,
         date_asc: format_utc_date_from_2000(ascending_day),
         date_noisy_asc: format_utc_date_from_2000(noisy_ascending_day),
-        str_unique: format_string_value(doc_id),
+        str_unique: format_uuid_v7(doc_id),
         str_alnum: format_alnum_value(scenario_value(
             ValueDistribution::Uniform,
             doc_id,
@@ -729,6 +747,24 @@ mod tests {
             c_adj_10 * 2 > u_adj_10 * 3,
             "expected clustered p10pct to be burstier than uniform: clustered={c_adj_10}, uniform={u_adj_10}"
         );
+    }
+
+    #[test]
+    fn str_unique_is_valid_unique_uuid_v7() {
+        const SAMPLE: u64 = 100_000;
+        let mut unique = HashSet::with_capacity(SAMPLE as usize);
+        for doc_id in 0..SAMPLE {
+            let u = format_uuid_v7(doc_id);
+            let b = u.as_bytes();
+            assert_eq!(b.len(), 36);
+            assert_eq!(b[8], b'-');
+            assert_eq!(b[13], b'-');
+            assert_eq!(b[14], b'7');
+            assert_eq!(b[18], b'-');
+            assert!(matches!(b[19], b'8' | b'9' | b'a' | b'b'));
+            assert_eq!(b[23], b'-');
+            assert!(unique.insert(u));
+        }
     }
 
     #[test]
