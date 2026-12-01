@@ -1078,6 +1078,7 @@ dependencies = [
  "serde_derive",
  "serde_json",
  "tantivy",
+ "tantivy-fst",
 ]
 
 [[package]]

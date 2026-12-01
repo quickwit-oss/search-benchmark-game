@@ -2,14 +2,19 @@
 extern crate tantivy;
 
 use tantivy::collector::{Collector, Count, SegmentCollector, TopDocs};
-use tantivy::query::{BooleanQuery, ExistsQuery, FuzzyTermQuery, Query, QueryParser, Weight};
-use tantivy::schema::Schema;
-use tantivy::{DocId, Index, Order, Score, SegmentReader, Term, TERMINATED};
+use tantivy::query::{
+    AutomatonWeight, BooleanQuery, EnableScoring, ExistsQuery, FuzzyTermQuery, Occur, Query,
+    QueryParser, Weight,
+};
+use tantivy::schema::{Field, Schema};
+use tantivy::{DocId, Index, Order, Score, SegmentReader, TantivyError, Term, TERMINATED};
+use tantivy_fst::{Automaton, Regex};
 
 use std::collections::BinaryHeap;
 use std::env;
 use std::io::BufRead;
 use std::path::Path;
+use std::sync::Arc;
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -137,6 +142,359 @@ impl Collector for UnoptimizedCount {
     }
 }
 
+const JSON_MIRRORED_FIELDS: &[&str] = &[
+    "num_rand",
+    "num_asc",
+    "num_rand_fast",
+    "num_asc_fast",
+    "str_unique",
+    "str_alnum",
+    "str_uniform_card10",
+    "str_zipf_card10",
+    "str_uniform_card100",
+    "str_uniform_card1000",
+    "str_uniform_card10000",
+    "str_zipf_card10000",
+    "nested_filter_card1",
+    "nested_filter_card2",
+    "nested_filter_card10",
+    "nested_filter_card100",
+    "nested_filter_card1000",
+    "nested_filter_card10000",
+    "optional_0d1pct",
+    "optional_10pct",
+    "optional_90pct",
+    "multivalued_0d1pct",
+    "multivalued_10pct",
+    "multivalued_90pct",
+    "multiple_columns_0d1pct",
+    "multiple_columns_10pct",
+    "multiple_columns_90pct",
+    "term_uniform",
+    "term_clustered",
+];
+
+fn rewrite_query_for_json(expr: &str) -> String {
+    let bytes = expr.as_bytes();
+    let mut out = String::with_capacity(expr.len() + 32);
+    let mut i = 0;
+    let mut in_quote = false;
+    let mut in_regex = false;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_quote {
+            out.push(b as char);
+            if b == b'"' {
+                in_quote = false;
+            }
+            i += 1;
+            continue;
+        }
+        if in_regex {
+            out.push(b as char);
+            if b == b'\\' && i + 1 < bytes.len() {
+                i += 1;
+                out.push(bytes[i] as char);
+            } else if b == b'/' {
+                in_regex = false;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'"' {
+            in_quote = true;
+            out.push('"');
+            i += 1;
+            continue;
+        }
+        if b == b'/' && i > 0 && bytes[i - 1] == b':' {
+            in_regex = true;
+            out.push('/');
+            i += 1;
+            continue;
+        }
+        let at_boundary = i == 0 || matches!(bytes[i - 1], b' ' | b'\t' | b'+' | b'-' | b'(');
+        if at_boundary && (b.is_ascii_alphabetic() || b == b'_') {
+            let start = i;
+            while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                i += 1;
+            }
+            let ident = &expr[start..i];
+            if i < bytes.len() && bytes[i] == b':' && JSON_MIRRORED_FIELDS.contains(&ident) {
+                out.push_str("json.");
+            }
+            out.push_str(ident);
+            continue;
+        }
+        out.push(b as char);
+        i += 1;
+    }
+    out
+}
+
+struct JsonPathAutomaton {
+    prefix: Vec<u8>,
+    inner: Regex,
+}
+
+#[derive(Clone)]
+enum JsonPathAutomatonState {
+    Prefix(usize),
+    Inner(<Regex as Automaton>::State),
+    Dead,
+}
+
+impl Automaton for JsonPathAutomaton {
+    type State = JsonPathAutomatonState;
+
+    fn start(&self) -> Self::State {
+        if self.prefix.is_empty() {
+            JsonPathAutomatonState::Inner(self.inner.start())
+        } else {
+            JsonPathAutomatonState::Prefix(0)
+        }
+    }
+
+    fn is_match(&self, state: &Self::State) -> bool {
+        match state {
+            JsonPathAutomatonState::Inner(s) => self.inner.is_match(s),
+            _ => false,
+        }
+    }
+
+    fn can_match(&self, state: &Self::State) -> bool {
+        match state {
+            JsonPathAutomatonState::Prefix(_) => true,
+            JsonPathAutomatonState::Inner(s) => self.inner.can_match(s),
+            JsonPathAutomatonState::Dead => false,
+        }
+    }
+
+    fn will_always_match(&self, state: &Self::State) -> bool {
+        match state {
+            JsonPathAutomatonState::Inner(s) => self.inner.will_always_match(s),
+            _ => false,
+        }
+    }
+
+    fn accept(&self, state: &Self::State, byte: u8) -> Self::State {
+        match *state {
+            JsonPathAutomatonState::Prefix(idx) => {
+                if byte == self.prefix[idx] {
+                    if idx + 1 == self.prefix.len() {
+                        JsonPathAutomatonState::Inner(self.inner.start())
+                    } else {
+                        JsonPathAutomatonState::Prefix(idx + 1)
+                    }
+                } else {
+                    JsonPathAutomatonState::Dead
+                }
+            }
+            JsonPathAutomatonState::Inner(ref s) => {
+                let next = self.inner.accept(s, byte);
+                if self.inner.can_match(&next) {
+                    JsonPathAutomatonState::Inner(next)
+                } else {
+                    JsonPathAutomatonState::Dead
+                }
+            }
+            JsonPathAutomatonState::Dead => JsonPathAutomatonState::Dead,
+        }
+    }
+}
+
+#[derive(Clone)]
+struct JsonRegexQuery {
+    field: Field,
+    automaton: Arc<JsonPathAutomaton>,
+}
+
+impl std::fmt::Debug for JsonRegexQuery {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JsonRegexQuery")
+            .field("field", &self.field)
+            .finish()
+    }
+}
+
+impl JsonRegexQuery {
+    fn new(field: Field, subpath: &str, pattern: &str) -> tantivy::Result<Self> {
+        let mut term = Term::from_field_json_path(field, subpath, false);
+        term.append_type_and_str("");
+        let prefix = term.serialized_value_bytes().to_vec();
+        let inner = Regex::new(pattern)
+            .map_err(|err| TantivyError::InvalidArgument(format!("RegexQueryError: {err}")))?;
+        Ok(Self {
+            field,
+            automaton: Arc::new(JsonPathAutomaton { prefix, inner }),
+        })
+    }
+}
+
+impl Query for JsonRegexQuery {
+    fn weight(&self, _enabled_scoring: EnableScoring<'_>) -> tantivy::Result<Box<dyn Weight>> {
+        Ok(Box::new(AutomatonWeight::<JsonPathAutomaton>::new_for_json_path(
+            self.field,
+            self.automaton.clone(),
+            &self.automaton.prefix,
+        )))
+    }
+}
+
+fn strip_outer_parens(expr: &str) -> &str {
+    let trimmed = expr.trim();
+    if !(trimmed.starts_with('(') && trimmed.ends_with(')')) {
+        return trimmed;
+    }
+    let bytes = trimmed.as_bytes();
+    let mut depth = 0i32;
+    let mut in_quote = false;
+    let mut in_regex = false;
+    for (i, &b) in bytes.iter().enumerate() {
+        if in_quote {
+            if b == b'"' {
+                in_quote = false;
+            }
+            continue;
+        }
+        if in_regex {
+            if b == b'/' && bytes[i - 1] != b'\\' {
+                in_regex = false;
+            }
+            continue;
+        }
+        match b {
+            b'"' => in_quote = true,
+            b'/' if i > 0 && bytes[i - 1] == b':' => in_regex = true,
+            b'(' => depth += 1,
+            b')' => {
+                depth -= 1;
+                if depth == 0 && i + 1 < bytes.len() {
+                    return trimmed;
+                }
+            }
+            _ => {}
+        }
+    }
+    if depth == 0 {
+        &trimmed[1..trimmed.len() - 1]
+    } else {
+        trimmed
+    }
+}
+
+fn split_top_level_clauses(expr: &str) -> Vec<&str> {
+    let bytes = expr.as_bytes();
+    let mut clauses = Vec::new();
+    let mut start = 0usize;
+    let mut paren = 0i32;
+    let mut bracket = 0i32;
+    let mut in_quote = false;
+    let mut in_regex = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_quote {
+            if b == b'"' {
+                in_quote = false;
+            }
+            i += 1;
+            continue;
+        }
+        if in_regex {
+            if b == b'\\' && i + 1 < bytes.len() {
+                i += 2;
+                continue;
+            }
+            if b == b'/' {
+                in_regex = false;
+            }
+            i += 1;
+            continue;
+        }
+        match b {
+            b'"' => in_quote = true,
+            b'/' if i > 0 && bytes[i - 1] == b':' => in_regex = true,
+            b'(' => paren += 1,
+            b')' => paren -= 1,
+            b'[' => bracket += 1,
+            b']' => bracket -= 1,
+            b' ' | b'\t' if paren == 0 && bracket == 0 => {
+                let tok = expr[start..i].trim();
+                if !tok.is_empty() {
+                    clauses.push(tok);
+                }
+                start = i + 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    let tail = expr[start..].trim();
+    if !tail.is_empty() {
+        clauses.push(tail);
+    }
+    clauses
+}
+
+fn parse_query_with_json_regexes(
+    schema: &Schema,
+    query_parser: &QueryParser,
+    expression: &str,
+) -> tantivy::Result<Box<dyn Query>> {
+    let expr = strip_outer_parens(expression);
+    if !expr.contains("json.") || !expr.contains(":/") {
+        return parse_query(schema, query_parser, expr);
+    }
+    let tokens = split_top_level_clauses(expr);
+    if tokens.len() > 1 {
+        if tokens.iter().any(|&t| t == "OR") {
+            let mut or_subqueries = Vec::new();
+            let mut cur_start = 0;
+            for (idx, &tok) in tokens.iter().enumerate() {
+                if tok == "OR" {
+                    let sub = tokens[cur_start..idx].join(" ");
+                    or_subqueries.push((
+                        Occur::Should,
+                        parse_query_with_json_regexes(schema, query_parser, &sub)?,
+                    ));
+                    cur_start = idx + 1;
+                }
+            }
+            let tail = tokens[cur_start..].join(" ");
+            or_subqueries.push((
+                Occur::Should,
+                parse_query_with_json_regexes(schema, query_parser, &tail)?,
+            ));
+            return Ok(Box::new(BooleanQuery::new(or_subqueries)));
+        }
+        let mut clauses = Vec::with_capacity(tokens.len());
+        for tok in tokens {
+            let (occur, rest) = if let Some(r) = tok.strip_prefix('+') {
+                (Occur::Must, r)
+            } else if let Some(r) = tok.strip_prefix('-') {
+                (Occur::MustNot, r)
+            } else {
+                (Occur::Should, tok)
+            };
+            clauses.push((
+                occur,
+                parse_query_with_json_regexes(schema, query_parser, rest)?,
+            ));
+        }
+        return Ok(Box::new(BooleanQuery::new(clauses)));
+    }
+    if let Some(rest) = expr.strip_prefix("json.") {
+        if let Some((subpath, rhs)) = rest.split_once(":/") {
+            if let Some(pattern) = rhs.strip_suffix('/') {
+                let json_field = schema.get_field("json")?;
+                return Ok(Box::new(JsonRegexQuery::new(json_field, subpath, pattern)?));
+            }
+        }
+    }
+    parse_query(schema, query_parser, expr)
+}
+
 fn parse_query(
     schema: &Schema,
     query_parser: &QueryParser,
@@ -250,8 +608,21 @@ fn main_inner(index_dir: &Path) -> tantivy::Result<()> {
             2,
             "Expected a line in the format <COMMAND> query."
         );
-        let command = fields[0];
-        let query = parse_query(&schema, &query_parser, fields[1])?;
+        let raw_command = fields[0];
+        let (command, use_json) = match raw_command.strip_suffix("_JSON") {
+            Some(base) => (base, true),
+            None => (raw_command, false),
+        };
+        let query_expr = if use_json {
+            rewrite_query_for_json(fields[1])
+        } else {
+            fields[1].to_string()
+        };
+        let query = if use_json {
+            parse_query_with_json_regexes(&schema, &query_parser, &query_expr)?
+        } else {
+            parse_query(&schema, &query_parser, &query_expr)?
+        };
         let count;
         match command {
             "COUNT" => {

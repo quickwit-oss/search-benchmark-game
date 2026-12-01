@@ -48,6 +48,7 @@ fn create_schema() -> Schema {
         schema_builder.add_u64_field(&format!("multivalued_{suffix}"), FAST);
         schema_builder.add_json_field(&format!("multiple_columns_{suffix}"), TEXT | FAST);
     }
+    schema_builder.add_json_field("json", STRING | FAST);
     schema_builder.build()
 }
 

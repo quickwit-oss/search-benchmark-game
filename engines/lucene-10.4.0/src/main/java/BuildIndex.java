@@ -67,7 +67,10 @@ public class BuildIndex {
         final Map<String, Analyzer> perField = new HashMap<>();
         for (String field : KEYWORD_FIELDS) {
             perField.put(field, keywordAnalyzer);
+            perField.put("json." + field, keywordAnalyzer);
         }
+        perField.put("json.term_uniform", keywordAnalyzer);
+        perField.put("json.term_clustered", keywordAnalyzer);
         return new PerFieldAnalyzerWrapper(standardAnalyzer, perField);
     }
 
@@ -101,6 +104,10 @@ public class BuildIndex {
                     final LongPoint numAscField = new LongPoint("num_asc", 0L);
                     final NumericDocValuesField numRandFastField = new NumericDocValuesField("num_rand_fast", 0L);
                     final NumericDocValuesField numAscFastField = new NumericDocValuesField("num_asc_fast", 0L);
+                    final LongPoint jsonNumRandField = new LongPoint("json.num_rand", 0L);
+                    final LongPoint jsonNumAscField = new LongPoint("json.num_asc", 0L);
+                    final NumericDocValuesField jsonNumRandFastField = new NumericDocValuesField("json.num_rand_fast", 0L);
+                    final NumericDocValuesField jsonNumAscFastField = new NumericDocValuesField("json.num_asc_fast", 0L);
 
                     final LongPoint dateAscPoint = new LongPoint("date_asc", 0L);
                     final NumericDocValuesField dateAscFast = new NumericDocValuesField("date_asc", 0L);
@@ -109,9 +116,13 @@ public class BuildIndex {
 
                     final StringField[] keywordIndexFields = new StringField[KEYWORD_FIELDS.length];
                     final SortedDocValuesField[] keywordFastFields = new SortedDocValuesField[KEYWORD_FIELDS.length];
+                    final StringField[] jsonKeywordIndexFields = new StringField[KEYWORD_FIELDS.length];
+                    final SortedDocValuesField[] jsonKeywordFastFields = new SortedDocValuesField[KEYWORD_FIELDS.length];
                     for (int k = 0; k < KEYWORD_FIELDS.length; ++k) {
                         keywordIndexFields[k] = new StringField(KEYWORD_FIELDS[k], "", Field.Store.NO);
                         keywordFastFields[k] = new SortedDocValuesField(KEYWORD_FIELDS[k], new BytesRef());
+                        jsonKeywordIndexFields[k] = new StringField("json." + KEYWORD_FIELDS[k], "", Field.Store.NO);
+                        jsonKeywordFastFields[k] = new SortedDocValuesField("json." + KEYWORD_FIELDS[k], new BytesRef());
                     }
 
                     final NumericDocValuesField[] optFields = new NumericDocValuesField[EXISTS_SUFFIXES.length];
@@ -120,6 +131,12 @@ public class BuildIndex {
                     final NumericDocValuesField[] mcOptFields = new NumericDocValuesField[EXISTS_SUFFIXES.length];
                     final SortedNumericDocValuesField[] mcMvField0 = new SortedNumericDocValuesField[EXISTS_SUFFIXES.length];
                     final SortedNumericDocValuesField[] mcMvField1 = new SortedNumericDocValuesField[EXISTS_SUFFIXES.length];
+                    final NumericDocValuesField[] jsonOptFields = new NumericDocValuesField[EXISTS_SUFFIXES.length];
+                    final SortedNumericDocValuesField[] jsonMvField0 = new SortedNumericDocValuesField[EXISTS_SUFFIXES.length];
+                    final SortedNumericDocValuesField[] jsonMvField1 = new SortedNumericDocValuesField[EXISTS_SUFFIXES.length];
+                    final NumericDocValuesField[] jsonMcOptFields = new NumericDocValuesField[EXISTS_SUFFIXES.length];
+                    final SortedNumericDocValuesField[] jsonMcMvField0 = new SortedNumericDocValuesField[EXISTS_SUFFIXES.length];
+                    final SortedNumericDocValuesField[] jsonMcMvField1 = new SortedNumericDocValuesField[EXISTS_SUFFIXES.length];
                     for (int e = 0; e < EXISTS_SUFFIXES.length; ++e) {
                         final String s = EXISTS_SUFFIXES[e];
                         optFields[e] = new NumericDocValuesField("optional_" + s, 0L);
@@ -128,6 +145,12 @@ public class BuildIndex {
                         mcOptFields[e] = new NumericDocValuesField("multiple_columns_" + s + ".optional", 0L);
                         mcMvField0[e] = new SortedNumericDocValuesField("multiple_columns_" + s + ".multivalued", 0L);
                         mcMvField1[e] = new SortedNumericDocValuesField("multiple_columns_" + s + ".multivalued", 0L);
+                        jsonOptFields[e] = new NumericDocValuesField("json.optional_" + s, 0L);
+                        jsonMvField0[e] = new SortedNumericDocValuesField("json.multivalued_" + s, 0L);
+                        jsonMvField1[e] = new SortedNumericDocValuesField("json.multivalued_" + s, 0L);
+                        jsonMcOptFields[e] = new NumericDocValuesField("json.multiple_columns_" + s + ".optional", 0L);
+                        jsonMcMvField0[e] = new SortedNumericDocValuesField("json.multiple_columns_" + s + ".multivalued", 0L);
+                        jsonMcMvField1[e] = new SortedNumericDocValuesField("json.multiple_columns_" + s + ".multivalued", 0L);
                     }
 
                     while (true) {
@@ -254,6 +277,77 @@ public class BuildIndex {
                                     mcMvField1[e].setLongValue(arr.get(1).asLong());
                                     document.add(mcMvField0[e]);
                                     document.add(mcMvField1[e]);
+                                }
+                            }
+                        }
+
+                        final JsonValue jsonVal = parsed.get("json");
+                        if (jsonVal != null && !jsonVal.isNull()) {
+                            final JsonObject j = jsonVal.asObject();
+                            jsonNumRandField.setLongValue(j.getLong("num_rand", 0L));
+                            document.add(jsonNumRandField);
+                            jsonNumAscField.setLongValue(j.getLong("num_asc", 0L));
+                            document.add(jsonNumAscField);
+                            jsonNumRandFastField.setLongValue(j.getLong("num_rand_fast", 0L));
+                            document.add(jsonNumRandFastField);
+                            jsonNumAscFastField.setLongValue(j.getLong("num_asc_fast", 0L));
+                            document.add(jsonNumAscFastField);
+
+                            for (int k = 0; k < KEYWORD_FIELDS.length; ++k) {
+                                final JsonValue val = j.get(KEYWORD_FIELDS[k]);
+                                if (val != null && !val.isNull()) {
+                                    final String str = val.asString();
+                                    jsonKeywordIndexFields[k].setStringValue(str);
+                                    jsonKeywordFastFields[k].setBytesValue(new BytesRef(str));
+                                    document.add(jsonKeywordIndexFields[k]);
+                                    document.add(jsonKeywordFastFields[k]);
+                                }
+                            }
+
+                            final JsonValue jTermUniform = j.get("term_uniform");
+                            if (jTermUniform != null && !jTermUniform.isNull()) {
+                                for (JsonValue elem : jTermUniform.asArray()) {
+                                    document.add(new StringField("json.term_uniform", elem.asString(), Field.Store.NO));
+                                }
+                            }
+                            final JsonValue jTermClustered = j.get("term_clustered");
+                            if (jTermClustered != null && !jTermClustered.isNull()) {
+                                for (JsonValue elem : jTermClustered.asArray()) {
+                                    document.add(new StringField("json.term_clustered", elem.asString(), Field.Store.NO));
+                                }
+                            }
+
+                            for (int e = 0; e < EXISTS_SUFFIXES.length; ++e) {
+                                final String s = EXISTS_SUFFIXES[e];
+                                final JsonValue optVal = j.get("optional_" + s);
+                                if (optVal != null && !optVal.isNull()) {
+                                    jsonOptFields[e].setLongValue(optVal.asLong());
+                                    document.add(jsonOptFields[e]);
+                                }
+                                final JsonValue mvVal = j.get("multivalued_" + s);
+                                if (mvVal != null && !mvVal.isNull()) {
+                                    final JsonArray arr = mvVal.asArray();
+                                    jsonMvField0[e].setLongValue(arr.get(0).asLong());
+                                    jsonMvField1[e].setLongValue(arr.get(1).asLong());
+                                    document.add(jsonMvField0[e]);
+                                    document.add(jsonMvField1[e]);
+                                }
+                                final JsonValue mcVal = j.get("multiple_columns_" + s);
+                                if (mcVal != null && !mcVal.isNull()) {
+                                    final JsonObject obj = mcVal.asObject();
+                                    final JsonValue subOpt = obj.get("optional");
+                                    if (subOpt != null && !subOpt.isNull()) {
+                                        jsonMcOptFields[e].setLongValue(subOpt.asLong());
+                                        document.add(jsonMcOptFields[e]);
+                                    }
+                                    final JsonValue subMv = obj.get("multivalued");
+                                    if (subMv != null && !subMv.isNull()) {
+                                        final JsonArray arr = subMv.asArray();
+                                        jsonMcMvField0[e].setLongValue(arr.get(0).asLong());
+                                        jsonMcMvField1[e].setLongValue(arr.get(1).asLong());
+                                        document.add(jsonMcMvField0[e]);
+                                        document.add(jsonMcMvField1[e]);
+                                    }
                                 }
                             }
                         }

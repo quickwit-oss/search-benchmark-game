@@ -42,9 +42,85 @@ import org.apache.lucene.util.StringHelper;
 
 public class DoQuery {
 
-    private static final Set<String> LONG_POINT_FIELDS = Set.of("num_rand", "num_asc");
-    private static final Set<String> LONG_FAST_FIELDS = Set.of("num_rand_fast", "num_asc_fast", "sort_field");
+    private static final Set<String> LONG_POINT_FIELDS = Set.of(
+            "num_rand", "num_asc", "json.num_rand", "json.num_asc");
+    private static final Set<String> LONG_FAST_FIELDS = Set.of(
+            "num_rand_fast", "num_asc_fast", "sort_field", "json.num_rand_fast", "json.num_asc_fast");
     private static final Set<String> DATE_FIELDS = Set.of("date_asc", "date_noisy_asc");
+    private static final Set<String> JSON_MIRRORED_FIELDS = Set.of(
+            "num_rand", "num_asc", "num_rand_fast", "num_asc_fast",
+            "str_unique", "str_alnum",
+            "str_uniform_card10", "str_zipf_card10",
+            "str_uniform_card100", "str_uniform_card1000",
+            "str_uniform_card10000", "str_zipf_card10000",
+            "nested_filter_card1", "nested_filter_card2",
+            "nested_filter_card10", "nested_filter_card100",
+            "nested_filter_card1000", "nested_filter_card10000",
+            "optional_0d1pct", "optional_10pct", "optional_90pct",
+            "multivalued_0d1pct", "multivalued_10pct", "multivalued_90pct",
+            "multiple_columns_0d1pct", "multiple_columns_10pct", "multiple_columns_90pct",
+            "term_uniform", "term_clustered");
+
+    private static String rewriteQueryForJson(String expr) {
+        StringBuilder out = new StringBuilder(expr.length() + 32);
+        int i = 0;
+        int n = expr.length();
+        boolean inQuote = false;
+        boolean inRegex = false;
+        while (i < n) {
+            char c = expr.charAt(i);
+            if (inQuote) {
+                out.append(c);
+                if (c == '"') inQuote = false;
+                i++;
+                continue;
+            }
+            if (inRegex) {
+                out.append(c);
+                if (c == '\\' && i + 1 < n) {
+                    i++;
+                    out.append(expr.charAt(i));
+                } else if (c == '/') {
+                    inRegex = false;
+                }
+                i++;
+                continue;
+            }
+            if (c == '"') {
+                inQuote = true;
+                out.append(c);
+                i++;
+                continue;
+            }
+            if (c == '/' && i > 0 && expr.charAt(i - 1) == ':') {
+                inRegex = true;
+                out.append(c);
+                i++;
+                continue;
+            }
+            boolean atBoundary = i == 0 || " \t+-(".indexOf(expr.charAt(i - 1)) >= 0;
+            if (atBoundary && (Character.isLetter(c) || c == '_')) {
+                int start = i;
+                while (i < n) {
+                    char ch = expr.charAt(i);
+                    if (Character.isLetterOrDigit(ch) || ch == '_') {
+                        i++;
+                    } else {
+                        break;
+                    }
+                }
+                String ident = expr.substring(start, i);
+                if (i < n && expr.charAt(i) == ':' && JSON_MIRRORED_FIELDS.contains(ident)) {
+                    out.append("json.");
+                }
+                out.append(ident);
+                continue;
+            }
+            out.append(c);
+            i++;
+        }
+        return out.toString();
+    }
 
     private static final String PHRASE_PREFIX_MARKER = "__PHRASE_PREFIX__";
     private static final Pattern PHRASE_PREFIX_SYNTAX = Pattern.compile("\"([^\"]+)\"\\*");
@@ -158,7 +234,7 @@ public class DoQuery {
         }
 
         private Query buildExistsQuery(String field) {
-            if (field.startsWith("multiple_columns_")) {
+            if (field.startsWith("multiple_columns_") || field.startsWith("json.multiple_columns_")) {
                 return new BooleanQuery.Builder()
                         .add(new FieldExistsQuery(field + ".optional"), BooleanClause.Occur.SHOULD)
                         .add(new FieldExistsQuery(field + ".multivalued"), BooleanClause.Occur.SHOULD)
@@ -236,8 +312,12 @@ public class DoQuery {
             while ((line = bufferedReader.readLine()) != null) {
                 final String[] fields = line.trim().split("\t");
                 assert fields.length == 2;
-                final String command = fields[0];
-                final String queryStr = fields[1];
+                final String rawCommand = fields[0];
+                final boolean useJson = rawCommand.endsWith("_JSON");
+                final String command = useJson
+                        ? rawCommand.substring(0, rawCommand.length() - 5)
+                        : rawCommand;
+                final String queryStr = useJson ? rewriteQueryForJson(fields[1]) : fields[1];
                 final Query query = queryParser.parse(queryStr);
                 final long count;
                 switch (command) {

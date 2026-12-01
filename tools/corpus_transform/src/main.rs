@@ -68,19 +68,11 @@ enum MultipleColumnsValue {
 }
 
 #[derive(Serialize)]
-struct CorpusDoc<'a> {
-    id: &'a str,
-    title: &'a str,
-    body: &'a str,
-    sort_field: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    log_message: Option<&'static str>,
+struct StructuredFields {
     num_rand: u64,
     num_asc: u64,
     num_rand_fast: u64,
     num_asc_fast: u64,
-    date_asc: String,
-    date_noisy_asc: String,
     str_unique: String,
     str_alnum: String,
     str_uniform_card10: String,
@@ -113,10 +105,35 @@ struct CorpusDoc<'a> {
     multivalued_90pct: Option<[u64; 2]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     multiple_columns_90pct: Option<MultipleColumnsValue>,
+}
+
+#[derive(Serialize)]
+struct JsonFields<'a> {
+    #[serde(flatten)]
+    structured: &'a StructuredFields,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    term_uniform: Option<Vec<&'a str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    term_clustered: Option<Vec<&'a str>>,
+}
+
+#[derive(Serialize)]
+struct CorpusDoc<'a> {
+    id: &'a str,
+    title: &'a str,
+    body: &'a str,
+    sort_field: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    log_message: Option<&'static str>,
+    date_asc: String,
+    date_noisy_asc: String,
+    #[serde(flatten)]
+    structured: &'a StructuredFields,
     #[serde(skip_serializing_if = "Option::is_none")]
     term_uniform: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     term_clustered: Option<&'a str>,
+    json: JsonFields<'a>,
 }
 
 #[derive(Clone, Copy)]
@@ -398,18 +415,10 @@ impl HitRateGenerator {
     }
 }
 
-fn build_corpus_doc<'a>(
-    doc: &'a WikiDoc,
-    body: &'a str,
-    doc_id: u64,
-    term_uniform: &'a str,
-    term_clustered: &'a str,
-) -> CorpusDoc<'a> {
+fn build_structured_fields(doc_id: u64) -> StructuredFields {
     let random_value = deterministic_hash(doc_id, 0) % 1_000;
     let noise = (deterministic_hash(doc_id, 1) >> 63) * 500;
     let ascending_value = doc_id / 10_000 + noise;
-    let ascending_day = (doc_id / 10_000) as i64;
-    let noisy_ascending_day = ascending_day + (deterministic_hash(doc_id, 2) % 31) as i64;
 
     let (optional_0d1pct, multivalued_0d1pct, multiple_columns_0d1pct) =
         exists_columns(deterministic_hash(doc_id, EXISTS_STREAM_BASE) % 1_000 == 0, doc_id);
@@ -422,18 +431,11 @@ fn build_corpus_doc<'a>(
         doc_id,
     );
 
-    CorpusDoc {
-        id: &doc.url,
-        title: &doc.title,
-        body,
-        sort_field: deterministic_hash(doc_id, SORT_FIELD_STREAM) & 0xFFFF_FFFF,
-        log_message: (doc_id < LOG_MESSAGE_DOCUMENTS).then_some(LOG_MESSAGE),
+    StructuredFields {
         num_rand: random_value,
         num_asc: ascending_value,
         num_rand_fast: random_value,
         num_asc_fast: ascending_value,
-        date_asc: format_utc_date_from_2000(ascending_day),
-        date_noisy_asc: format_utc_date_from_2000(noisy_ascending_day),
         str_unique: format_uuid_v7(doc_id),
         str_alnum: format_alnum_value(scenario_value(
             ValueDistribution::Uniform,
@@ -522,8 +524,44 @@ fn build_corpus_doc<'a>(
         optional_90pct,
         multivalued_90pct,
         multiple_columns_90pct,
+    }
+}
+
+fn split_nonempty_terms(s: &str) -> Option<Vec<&str>> {
+    if s.is_empty() {
+        None
+    } else {
+        Some(s.split(' ').collect())
+    }
+}
+
+fn build_corpus_doc<'a>(
+    doc: &'a WikiDoc,
+    body: &'a str,
+    doc_id: u64,
+    structured: &'a StructuredFields,
+    term_uniform: &'a str,
+    term_clustered: &'a str,
+) -> CorpusDoc<'a> {
+    let ascending_day = (doc_id / 10_000) as i64;
+    let noisy_ascending_day = ascending_day + (deterministic_hash(doc_id, 2) % 31) as i64;
+
+    CorpusDoc {
+        id: &doc.url,
+        title: &doc.title,
+        body,
+        sort_field: deterministic_hash(doc_id, SORT_FIELD_STREAM) & 0xFFFF_FFFF,
+        log_message: (doc_id < LOG_MESSAGE_DOCUMENTS).then_some(LOG_MESSAGE),
+        date_asc: format_utc_date_from_2000(ascending_day),
+        date_noisy_asc: format_utc_date_from_2000(noisy_ascending_day),
+        structured,
         term_uniform: (!term_uniform.is_empty()).then_some(term_uniform),
         term_clustered: (!term_clustered.is_empty()).then_some(term_clustered),
+        json: JsonFields {
+            structured,
+            term_uniform: split_nonempty_terms(term_uniform),
+            term_clustered: split_nonempty_terms(term_clustered),
+        },
     }
 }
 
@@ -558,7 +596,15 @@ fn main() -> io::Result<()> {
 
         normalize_text(&doc.body, &mut normalized);
         hitrate_gen.fill(doc_id, &mut term_uniform, &mut term_clustered);
-        let out_doc = build_corpus_doc(&doc, &normalized, doc_id, &term_uniform, &term_clustered);
+        let structured = build_structured_fields(doc_id);
+        let out_doc = build_corpus_doc(
+            &doc,
+            &normalized,
+            doc_id,
+            &structured,
+            &term_uniform,
+            &term_clustered,
+        );
         serde_json::to_writer(&mut writer, &out_doc)
             .map_err(|err| io::Error::new(io::ErrorKind::Other, err))?;
         writer.write_all(b"\n")?;
@@ -747,6 +793,34 @@ mod tests {
             c_adj_10 * 2 > u_adj_10 * 3,
             "expected clustered p10pct to be burstier than uniform: clustered={c_adj_10}, uniform={u_adj_10}"
         );
+    }
+
+    #[test]
+    fn corpus_doc_mirrors_structured_fields_into_json_without_root_text() {
+        let wiki = WikiDoc {
+            url: "https://example.org/1".to_string(),
+            title: "Sample Title".to_string(),
+            body: "sample body".to_string(),
+        };
+        let structured = build_structured_fields(42);
+        let doc = build_corpus_doc(&wiki, "sample body", 42, &structured, "p10pct p50pct", "");
+        let v = serde_json::to_value(&doc).unwrap();
+        let json_obj = v["json"].as_object().unwrap();
+        assert_eq!(json_obj["str_unique"], v["str_unique"]);
+        assert_eq!(json_obj["num_rand"], v["num_rand"]);
+        assert_eq!(json_obj["term_uniform"], serde_json::json!(["p10pct", "p50pct"]));
+        assert!(!json_obj.contains_key("term_clustered"));
+        for root_only in [
+            "id",
+            "title",
+            "body",
+            "log_message",
+            "sort_field",
+            "date_asc",
+            "date_noisy_asc",
+        ] {
+            assert!(!json_obj.contains_key(root_only), "unexpected {root_only} in json");
+        }
     }
 
     #[test]
