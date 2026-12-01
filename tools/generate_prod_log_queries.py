@@ -206,8 +206,8 @@ def build_queries() -> list[dict]:
     add("body:/.*qwz.*xjv/", ["wildcard", "regex", "multi_wildcard", "zero_hits", "wikipedia"])
     add("body:/observ.*y/", ["wildcard", "regex", "mid_wildcard", "wikipedia"])
     add("body:/qwzxjv.*/", ["wildcard", "regex", "prefix", "zero_hits", "wikipedia"])
-    add("str_uniform_card10000:/v00.*/", ["wildcard", "regex", "prefix", "generated"])
-    add("str_uniform_card10000:/.*007/", ["wildcard", "regex", "suffix", "generated"])
+    add("str_uniform_card10000:/u[n-p].*/", ["wildcard", "regex", "prefix", "generated"])
+    add("str_uniform_card10000:/.*ark/", ["wildcard", "regex", "suffix", "generated"])
 
     # ts + filters + wildcards (incl. 0-hit miss)
     add(

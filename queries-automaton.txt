@@ -15,6 +15,7 @@
 {"query": "str_unique:/0194[0-9a-f]{4}-[0-9a-f]{4}-7[0-4]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/", "tags": ["automaton", "regex", "char_class", "digits", "mid_anchor", "uuid", "generated"]}
 {"query": "str_unique:/[a-f].*/", "tags": ["automaton", "regex", "char_class", "zero_hits", "uuid", "generated"]}
 {"query": "str_unique:/[^0-9]+/", "tags": ["automaton", "regex", "char_class", "negated_class", "digits", "zero_hits", "uuid", "generated"]}
+{"query": "str_unique:/0194[0-9a-f]{4}-[^0-9]+/", "tags": ["automaton", "regex", "char_class", "negated_class", "digits", "prefix", "zero_hits", "uuid", "generated"]}
 {"query": "str_alnum:/[^0-9]+/", "tags": ["automaton", "regex", "char_class", "negated_class", "digits", "alnum", "generated"]}
 {"query": "str_alnum:/api_[^0-9]+/", "tags": ["automaton", "regex", "char_class", "negated_class", "prefix", "digits", "alnum", "generated"]}
 {"query": "str_alnum:/[^0-9]{15,}/", "tags": ["automaton", "regex", "char_class", "negated_class", "min_len", "digits", "alnum", "generated"]}

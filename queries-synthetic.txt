@@ -7,7 +7,7 @@
 {"query": "str_uniform_card10:v0000", "tags": ["generated", "term", "uniform", "cardinality:10", "cardinality:low"]}
 {"query": "body:(+data center cooling)", "tags": ["wikipedia", "intersection_union", "intersection", "union", "term", "nested", "clauses:3", "clauses:low"]}
 {"query": "body:(+insurance claim process)", "tags": ["wikipedia", "intersection_union", "intersection", "union", "term", "nested", "clauses:3", "clauses:low"]}
-{"query": "+str_uniform_card10:(v0000 OR v0001) +str_uniform_card10000:v0000", "tags": ["generated", "intersection", "union", "term", "nested", "clauses:3", "clauses:low"]}
+{"query": "+str_uniform_card10:(v0000 OR v0001) +str_uniform_card10000:the", "tags": ["generated", "intersection", "union", "term", "nested", "clauses:3", "clauses:low"]}
 {"query": "+str_uniform_card10:(v0000 OR v0001) +nested_filter_card1:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:20%", "retention:100", "clauses:low"]}
 {"query": "+str_uniform_card10:(v0000 OR v0001) +nested_filter_card2:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:20%", "retention:50", "clauses:low"]}
 {"query": "+str_uniform_card10:(v0000 OR v0001) +nested_filter_card10:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:20%", "retention:10", "clauses:low"]}
@@ -26,12 +26,12 @@
 {"query": "+str_uniform_card1000:(v0000 OR v0001) +nested_filter_card100:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.2%", "retention:1", "clauses:low"]}
 {"query": "+str_uniform_card1000:(v0000 OR v0001) +nested_filter_card1000:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.2%", "retention:0.1", "clauses:low"]}
 {"query": "+str_uniform_card1000:(v0000 OR v0001) +nested_filter_card10000:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.2%", "retention:0.01", "clauses:low"]}
-{"query": "+str_uniform_card10000:(v0000 OR v0001) +nested_filter_card1:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:100", "clauses:low"]}
-{"query": "+str_uniform_card10000:(v0000 OR v0001) +nested_filter_card2:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:50", "clauses:low"]}
-{"query": "+str_uniform_card10000:(v0000 OR v0001) +nested_filter_card10:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:10", "clauses:low"]}
-{"query": "+str_uniform_card10000:(v0000 OR v0001) +nested_filter_card100:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:1", "clauses:low"]}
-{"query": "+str_uniform_card10000:(v0000 OR v0001) +nested_filter_card1000:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:0.1", "clauses:low"]}
-{"query": "+str_uniform_card10000:(v0000 OR v0001) +nested_filter_card10000:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:0.01", "clauses:low"]}
+{"query": "+str_uniform_card10000:(the OR was) +nested_filter_card1:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:100", "clauses:low"]}
+{"query": "+str_uniform_card10000:(the OR was) +nested_filter_card2:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:50", "clauses:low"]}
+{"query": "+str_uniform_card10000:(the OR was) +nested_filter_card10:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:10", "clauses:low"]}
+{"query": "+str_uniform_card10000:(the OR was) +nested_filter_card100:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:1", "clauses:low"]}
+{"query": "+str_uniform_card10000:(the OR was) +nested_filter_card1000:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:0.1", "clauses:low"]}
+{"query": "+str_uniform_card10000:(the OR was) +nested_filter_card10000:v0000", "tags": ["generated", "nested", "union", "intersection", "term", "clauses:3", "union_hits:0.02%", "retention:0.01", "clauses:low"]}
 {"query": "body:\"griffith observatory\"", "tags": ["wikipedia", "phrase", "clauses:2", "clauses:low"]}
 {"query": "body:\"plus size clothing\"", "tags": ["wikipedia", "phrase", "clauses:3", "clauses:low"]}
 {"query": "log_message:\"java lang nullpointerexception\"", "tags": ["generated", "log", "phrase", "high_hits", "clauses:3", "target_hits:1000000", "clauses:low"]}
@@ -55,13 +55,19 @@
 {"query": "body:(+the +can +finishing)", "tags": ["wikipedia", "flat_intersection", "intersection", "term", "clauses:3", "term_hits:high-medium-low", "overlap:natural", "clauses:low"]}
 {"query": "+str_unique:* +str_uniform_card10:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "clauses:2", "clauses:low"]}
 {"query": "+str_unique:* +(num_rand_fast:[0 TO 99])", "tags": ["generated", "flat_intersection", "exists", "intersection", "range", "clauses:2", "clauses:low"]}
-{"query": "+str_uniform_card10:v0000 +str_uniform_card10000:v0000", "tags": ["generated", "flat_intersection", "intersection", "term", "clauses:2", "clauses:low"]}
-{"query": "+str_uniform_card10000:v0000 +str_uniform_card10:v0000", "tags": ["generated", "flat_intersection", "intersection", "term", "clauses:2", "clauses:low"]}
+{"query": "+str_uniform_card10:v0000 +str_uniform_card10000:the", "tags": ["generated", "flat_intersection", "intersection", "term", "clauses:2", "clauses:low"]}
+{"query": "+str_uniform_card10000:the +str_uniform_card10:v0000", "tags": ["generated", "flat_intersection", "intersection", "term", "clauses:2", "clauses:low"]}
 {"query": "+str_uniform_card10:v0000 +(num_rand_fast:[0 TO 99])", "tags": ["generated", "flat_intersection", "intersection", "term", "range", "clauses:2", "clauses:low"]}
 {"query": "+(num_rand_fast:[0 TO 99]) +(num_asc_fast:[0 TO 100])", "tags": ["generated", "flat_intersection", "intersection", "range", "clauses:2", "clauses:low"]}
-{"query": "str_uniform_card10000:/v000[0-9]/", "tags": ["generated", "regex", "expansion:10", "expansion:low"]}
-{"query": "str_uniform_card10000:/v00[0-9][0-9]/", "tags": ["generated", "regex", "expansion:100", "expansion:medium"]}
-{"query": "str_uniform_card10000:/v0[0-9][0-9][0-9]/", "tags": ["generated", "regex", "expansion:1000", "expansion:high"]}
+{"query": "str_uniform_card10000:/bla.*/", "tags": ["generated", "regex", "expansion:10", "expansion:low"]}
+{"query": "str_uniform_card10000:/b[a-b].*/", "tags": ["generated", "regex", "expansion:100", "expansion:medium"]}
+{"query": "str_uniform_card10000:/s[a-u].*/", "tags": ["generated", "regex", "expansion:1000", "expansion:high"]}
+{"query": "str_uniform_card100000:/abl.*/", "tags": ["generated", "regex", "expansion:10", "expansion:low"]}
+{"query": "str_uniform_card100000:/kin.*/", "tags": ["generated", "regex", "expansion:100", "expansion:medium"]}
+{"query": "str_uniform_card100000:/e[n-r].*/", "tags": ["generated", "regex", "expansion:1000", "expansion:high"]}
+{"query": "str_uniform_card100000:/s.*/", "tags": ["generated", "regex", "expansion:10000", "expansion:high"]}
+{"query": "str_uniform_card100000:/.*tion/", "tags": ["generated", "regex", "suffix", "expansion:1000", "expansion:high"]}
+{"query": "str_uniform_card100000:/.*ing/", "tags": ["generated", "regex", "suffix", "expansion:4000", "expansion:high"]}
 {"query": "body:(griffith OR observatory)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:2", "clauses:low"]}
 {"query": "body:(vicenza OR italy)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:2", "clauses:low"]}
 {"query": "body:(to OR be OR or OR not OR to OR be)", "tags": ["wikipedia", "flat_union", "union", "term", "clauses:6", "clauses:medium"]}
@@ -139,16 +145,19 @@
 {"query": "+optional_90pct:* +nested_filter_card2:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:optional", "exists_selectivity:90%", "term_selectivity:50%", "encoding:dense", "clauses:2", "clauses:low"]}
 {"query": "+multivalued_90pct:* +nested_filter_card2:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multivalued", "exists_selectivity:90%", "term_selectivity:50%", "encoding:dense", "clauses:2", "clauses:low"]}
 {"query": "+multiple_columns_90pct:* +nested_filter_card2:v0000", "tags": ["generated", "flat_intersection", "exists", "intersection", "term", "column_kind:multiple_columns", "exists_selectivity:90%", "term_selectivity:50%", "encoding:dense", "clauses:2", "clauses:low"]}
-{"query": "str_uniform_card10000:/v000[0-9]/ OR str_uniform_card10000:/v001[0-9]/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "clauses:2", "clauses:low", "expansion:20", "expansion:low"]}
-{"query": "str_uniform_card10000:/v00[0-9][0-9]/ OR str_uniform_card10000:/v01[0-9][0-9]/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "clauses:2", "clauses:low", "expansion:200", "expansion:medium"]}
-{"query": "str_uniform_card10000:/v0[0-9][0-9][0-9]/ OR str_uniform_card10000:/v1[0-9][0-9][0-9]/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "clauses:2", "clauses:low", "expansion:2000", "expansion:high"]}
-{"query": "str_uniform_card10000:/v00[0-9][0-9]/ OR str_uniform_card10000:/v01[0-9][0-9]/ OR str_uniform_card10000:/v02[0-9][0-9]/ OR str_uniform_card10000:/v03[0-9][0-9]/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "clauses:4", "clauses:low", "expansion:400", "expansion:medium"]}
-{"query": "str_uniform_card10000:/v000[0-9]/ OR str_uniform_card10000:/v001[0-9]/ OR str_uniform_card10000:/v002[0-9]/ OR str_uniform_card10000:/v003[0-9]/ OR str_uniform_card10000:/v004[0-9]/ OR str_uniform_card10000:/v005[0-9]/ OR str_uniform_card10000:/v006[0-9]/ OR str_uniform_card10000:/v007[0-9]/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "clauses:8", "clauses:medium", "expansion:80", "expansion:medium"]}
-{"query": "str_uniform_card1000:/v000[0-9]/ OR str_uniform_card10000:/v00[0-9][0-9]/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "cross_field", "clauses:2", "clauses:low", "expansion:110", "expansion:medium"]}
-{"query": "str_uniform_card1000:/v00[0-9][0-9]/ OR str_uniform_card10000:/v0[0-9][0-9][0-9]/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "cross_field", "clauses:2", "clauses:low", "expansion:1100", "expansion:high"]}
+{"query": "str_uniform_card10000:/bla.*/ OR str_uniform_card10000:/cir.*/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "clauses:2", "clauses:low", "expansion:20", "expansion:low"]}
+{"query": "str_uniform_card10000:/b[a-b].*/ OR str_uniform_card10000:/g[m-r].*/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "clauses:2", "clauses:low", "expansion:200", "expansion:medium"]}
+{"query": "str_uniform_card10000:/s[a-u].*/ OR str_uniform_card10000:/[f-h].*/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "clauses:2", "clauses:low", "expansion:2000", "expansion:high"]}
+{"query": "str_uniform_card10000:/b[a-b].*/ OR str_uniform_card10000:/g[m-r].*/ OR str_uniform_card10000:/n[i-u].*/ OR str_uniform_card10000:/o[m-s].*/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "clauses:4", "clauses:low", "expansion:400", "expansion:medium"]}
+{"query": "str_uniform_card10000:/bla.*/ OR str_uniform_card10000:/cir.*/ OR str_uniform_card10000:/cit.*/ OR str_uniform_card10000:/cra.*/ OR str_uniform_card10000:/dia.*/ OR str_uniform_card10000:/dri.*/ OR str_uniform_card10000:/eff.*/ OR str_uniform_card10000:/end.*/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "clauses:8", "clauses:medium", "expansion:80", "expansion:medium"]}
+{"query": "str_uniform_card1000:/v000[0-9]/ OR str_uniform_card10000:/b[a-b].*/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "cross_field", "clauses:2", "clauses:low", "expansion:110", "expansion:medium"]}
+{"query": "str_uniform_card1000:/v00[0-9][0-9]/ OR str_uniform_card10000:/s[a-u].*/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "cross_field", "clauses:2", "clauses:low", "expansion:1100", "expansion:high"]}
+{"query": "str_uniform_card100000:/e[n-r].*/ OR str_uniform_card100000:/l[o-w].*/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "clauses:2", "clauses:low", "expansion:2000", "expansion:high"]}
+{"query": "str_uniform_card100000:/s.*/ OR str_uniform_card100000:/[m-n].*/", "tags": ["generated", "flat_union", "union", "regex", "regex_or", "clauses:2", "clauses:low", "expansion:20000", "expansion:high"]}
 {"query": "body:/observ.*/ OR body:/astronom.*/", "tags": ["wikipedia", "flat_union", "union", "regex", "regex_or", "clauses:2", "clauses:low"]}
 {"query": "body:/observ.*/ OR body:/astronom.*/ OR body:/telescop.*/ OR body:/galax.*/", "tags": ["wikipedia", "flat_union", "union", "regex", "regex_or", "clauses:4", "clauses:low"]}
 {"query": "body:/.*observ.*/ OR body:/.*astronom.*/", "tags": ["wikipedia", "flat_union", "union", "regex", "regex_or", "infix", "clauses:2", "clauses:low"]}
 {"query": "body:/observ.*/ OR body:telescope", "tags": ["wikipedia", "flat_union", "union", "regex", "regex_or", "term", "clauses:2", "clauses:low"]}
-{"query": "+(str_uniform_card10000:/v00[0-9][0-9]/ OR str_uniform_card10000:/v01[0-9][0-9]/) +nested_filter_card10:v0000", "tags": ["generated", "nested_boolean", "intersection", "union", "regex", "regex_or", "term", "clauses:3", "clauses:low"]}
+{"query": "+(str_uniform_card10000:/b[a-b].*/ OR str_uniform_card10000:/g[m-r].*/) +nested_filter_card10:v0000", "tags": ["generated", "nested_boolean", "intersection", "union", "regex", "regex_or", "term", "clauses:3", "clauses:low"]}
+{"query": "+str_uniform_card100000:/s.*/ +nested_filter_card10:v0000", "tags": ["generated", "nested_boolean", "intersection", "regex", "term", "expansion:10000", "expansion:high", "clauses:2", "clauses:low"]}
 {"query": "+(body:/observ.*/ OR body:/astronom.*/) +nested_filter_card10:v0000", "tags": ["wikipedia", "generated", "nested_boolean", "intersection", "union", "regex", "regex_or", "term", "clauses:3", "clauses:low"]}

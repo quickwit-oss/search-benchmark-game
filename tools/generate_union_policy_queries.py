@@ -12,6 +12,7 @@ Usage:
 
 import argparse
 import json
+from pathlib import Path
 import sys
 
 MASK64 = (1 << 64) - 1
@@ -19,6 +20,11 @@ MASK64 = (1 << 64) - 1
 ORIGINAL_WIDTHS = (2, 4, 8, 16, 53, 80)
 SEEDED_WIDTHS = (2, 3, 4, 7, 8, 9, 12, 13, 16, 53, 80)
 RETENTIONS = (1, 10, 100, 1000, 10000)
+
+WIKI_VOCAB_100K = (Path(__file__).resolve().parent / "wiki_vocab_100k.txt").read_text().splitlines()
+assert len(WIKI_VOCAB_100K) == 100_000
+
+WIKI_VOCAB_FIELDS = {"str_uniform_card10000", "str_zipf_card10000", "str_uniform_card100000"}
 
 WIKIPEDIA_WORDS = (
     "the of and in to a is was for on with as by at from it an that are be "
@@ -85,7 +91,9 @@ def generate_entries(seed: int | None, syntax: str) -> list[dict]:
         source_tag = "wikipedia" if field_name == "body" else "generated"
         for width in widths:
             terms = [
-                WIKIPEDIA_WORDS[i] if field_name == "body" else f"v{i:04d}"
+                WIKIPEDIA_WORDS[i]
+                if field_name == "body"
+                else (WIKI_VOCAB_100K[i] if field_name in WIKI_VOCAB_FIELDS else f"v{i:04d}")
                 for i in order[:width]
             ]
             for retention in RETENTIONS:

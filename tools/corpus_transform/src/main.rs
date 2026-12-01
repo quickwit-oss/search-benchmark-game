@@ -8,8 +8,20 @@
 //!   independent nested-filter strings, and partial-presence exists columns).
 
 use std::io::{self, BufRead, BufReader, BufWriter, Write};
+use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
+
+const WIKI_VOCAB_RAW: &str = include_str!("../../wiki_vocab_100k.txt");
+
+fn wiki_vocab() -> &'static [&'static str] {
+    static VOCAB: OnceLock<Vec<&'static str>> = OnceLock::new();
+    VOCAB.get_or_init(|| {
+        let words: Vec<&'static str> = WIKI_VOCAB_RAW.lines().collect();
+        assert_eq!(words.len(), 100_000, "expected 100,000 Wikipedia vocab words");
+        words
+    })
+}
 
 const LOG_MESSAGE: &str = "java lang nullpointerexception at com";
 const LOG_MESSAGE_DOCUMENTS: u64 = 1_000_000;
@@ -79,8 +91,9 @@ struct StructuredFields {
     str_zipf_card10: String,
     str_uniform_card100: String,
     str_uniform_card1000: String,
-    str_uniform_card10000: String,
-    str_zipf_card10000: String,
+    str_uniform_card10000: &'static str,
+    str_zipf_card10000: &'static str,
+    str_uniform_card100000: &'static str,
     nested_filter_card1: String,
     nested_filter_card2: String,
     nested_filter_card10: String,
@@ -467,18 +480,24 @@ fn build_structured_fields(doc_id: u64) -> StructuredFields {
             1_000,
             EXTRA_UNION_STREAM_BASE + 1,
         )),
-        str_uniform_card10000: format_string_value(scenario_value(
+        str_uniform_card10000: wiki_vocab()[scenario_value(
             ValueDistribution::Uniform,
             doc_id,
             10_000,
             1,
-        )),
-        str_zipf_card10000: format_string_value(scenario_value(
+        ) as usize],
+        str_zipf_card10000: wiki_vocab()[scenario_value(
             ValueDistribution::Zipfian,
             doc_id,
             10_000,
             1,
-        )),
+        ) as usize],
+        str_uniform_card100000: wiki_vocab()[scenario_value(
+            ValueDistribution::Uniform,
+            doc_id,
+            100_000,
+            EXTRA_UNION_STREAM_BASE + 2,
+        ) as usize],
         nested_filter_card1: format_string_value(scenario_value(
             ValueDistribution::Uniform,
             doc_id,
@@ -807,6 +826,18 @@ mod tests {
         let v = serde_json::to_value(&doc).unwrap();
         let json_obj = v["json"].as_object().unwrap();
         assert_eq!(json_obj["str_unique"], v["str_unique"]);
+        assert_eq!(json_obj["str_uniform_card10000"], v["str_uniform_card10000"]);
+        assert_eq!(json_obj["str_uniform_card100000"], v["str_uniform_card100000"]);
+        assert!(v["str_uniform_card10000"]
+            .as_str()
+            .unwrap()
+            .bytes()
+            .all(|b| b.is_ascii_lowercase()));
+        assert!(v["str_uniform_card100000"]
+            .as_str()
+            .unwrap()
+            .bytes()
+            .all(|b| b.is_ascii_lowercase()));
         assert_eq!(json_obj["num_rand"], v["num_rand"]);
         assert_eq!(json_obj["term_uniform"], serde_json::json!(["p10pct", "p50pct"]));
         assert!(!json_obj.contains_key("term_clustered"));

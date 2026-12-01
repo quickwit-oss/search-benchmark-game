@@ -52,7 +52,7 @@ public class DoQuery {
             "str_unique", "str_alnum",
             "str_uniform_card10", "str_zipf_card10",
             "str_uniform_card100", "str_uniform_card1000",
-            "str_uniform_card10000", "str_zipf_card10000",
+            "str_uniform_card10000", "str_zipf_card10000", "str_uniform_card100000",
             "nested_filter_card1", "nested_filter_card2",
             "nested_filter_card10", "nested_filter_card100",
             "nested_filter_card1000", "nested_filter_card10000",

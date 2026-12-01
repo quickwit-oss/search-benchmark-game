@@ -51,6 +51,7 @@ public class BuildIndex {
         "str_uniform_card1000",
         "str_uniform_card10000",
         "str_zipf_card10000",
+        "str_uniform_card100000",
         "nested_filter_card1",
         "nested_filter_card2",
         "nested_filter_card10",

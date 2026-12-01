@@ -49,8 +49,8 @@
 {"query": "body:/.*qwz.*xjv/", "tags": ["prod_logs", "wildcard", "regex", "multi_wildcard", "zero_hits", "wikipedia"]}
 {"query": "body:/observ.*y/", "tags": ["prod_logs", "wildcard", "regex", "mid_wildcard", "wikipedia"]}
 {"query": "body:/qwzxjv.*/", "tags": ["prod_logs", "wildcard", "regex", "prefix", "zero_hits", "wikipedia"]}
-{"query": "str_uniform_card10000:/v00.*/", "tags": ["prod_logs", "wildcard", "regex", "prefix", "generated"]}
-{"query": "str_uniform_card10000:/.*007/", "tags": ["prod_logs", "wildcard", "regex", "suffix", "generated"]}
+{"query": "str_uniform_card10000:/u[n-p].*/", "tags": ["prod_logs", "wildcard", "regex", "prefix", "generated"]}
+{"query": "str_uniform_card10000:/.*ark/", "tags": ["prod_logs", "wildcard", "regex", "suffix", "generated"]}
 {"query": "+date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z] +str_uniform_card10:v0000 +body:/.*observ.*/", "tags": ["prod_logs", "date_range", "wildcard", "regex", "infix", "intersection", "ts_window:10%", "wikipedia"]}
 {"query": "+date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z] +str_uniform_card10:v0000 +body:/.*qwzxjv.*/", "tags": ["prod_logs", "date_range", "wildcard", "regex", "infix", "zero_hits", "intersection", "ts_window:10%", "wikipedia"]}
 {"query": "+date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z] +str_uniform_card10:v0000 +body:/.*scopy/", "tags": ["prod_logs", "date_range", "wildcard", "regex", "suffix", "intersection", "ts_window:10%", "wikipedia"]}
