@@ -1,0 +1,9 @@
+[
+  "Written in Rust.",
+  "Index is read from disk via mmap.",
+  "Doc-at-a-time.",
+  "Single segment with a sorted term dictionary of fixed-size records, searched by binary search.",
+  "Doc deltas, frequencies and positions are encoded using FOR-delta and blocks of size 128, with a VByte tail.",
+  "Single level of skip data inlined into postings, every 128 docs, holding the exact block-max BM25 score.",
+  "Phrases are evaluated in two phases: doc intersection, then position verification."
+]
