@@ -46,3 +46,12 @@
 {"query": "+date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z] +body:telescope~1", "tags": ["automaton", "fuzzy", "fuzzy:1", "date_range", "intersection", "wikipedia"]}
 {"query": "+date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z] +body:telescope~2", "tags": ["automaton", "fuzzy", "fuzzy:2", "date_range", "intersection", "wikipedia"]}
 {"query": "body:/.*observ.*/ OR body:/.*astronom.*/ +(title:/.*scopy/ OR body:/.*scopy/)", "tags": ["automaton", "regex", "wildcard", "boolean", "multi_field", "wikipedia"]}
+{"query": "title:/[0-9]+/", "tags": ["automaton", "regex", "char_class", "digits", "mixed", "wikipedia"]}
+{"query": "title:/[0-9]{4}/", "tags": ["automaton", "regex", "char_class", "digits", "fixed_len", "mixed", "wikipedia"]}
+{"query": "title:/[0-9]{1,3}/", "tags": ["automaton", "regex", "char_class", "digits", "mixed", "wikipedia"]}
+{"query": "title:/[^0-9]+/", "tags": ["automaton", "regex", "char_class", "negated_class", "digits", "mixed", "wikipedia"]}
+{"query": "title:/.*[0-9].*/", "tags": ["automaton", "regex", "char_class", "digits", "mixed", "wikipedia"]}
+{"query": "title:/[a-z]+[0-9]+/", "tags": ["automaton", "regex", "char_class", "digits", "alnum", "mixed", "wikipedia"]}
+{"query": "title:/[0-9]+[a-z]+/", "tags": ["automaton", "regex", "char_class", "digits", "alnum", "mixed", "wikipedia"]}
+{"query": "title:/[a-f0-9]{4,8}/", "tags": ["automaton", "regex", "char_class", "hex", "mixed", "wikipedia"]}
+{"query": "+date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z] +title:/[0-9]+/", "tags": ["automaton", "regex", "char_class", "digits", "date_range", "intersection", "mixed", "wikipedia"]}
