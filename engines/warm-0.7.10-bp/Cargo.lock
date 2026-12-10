@@ -680,9 +680,9 @@ dependencies = [
 
 [[package]]
 name = "warm-rust"
-version = "0.7.9"
+version = "0.7.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eaf3093723d03d38a3cb8b8018429a0fcb73c484e53ebc4012e92cd876ba31ef"
+checksum = "8256a0febae10b7ef38e000aeba89e58a71f66dfed31653f459533f2686b5ce7"
 dependencies = [
  "anyhow",
  "base64",
