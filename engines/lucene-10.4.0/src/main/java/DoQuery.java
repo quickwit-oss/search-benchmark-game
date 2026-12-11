@@ -18,6 +18,7 @@ import org.apache.lucene.document.LongPoint;
 import org.apache.lucene.document.NumericDocValuesField;
 import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.IndexReader;
+import org.apache.lucene.index.LeafReaderContext;
 import org.apache.lucene.index.MultiTerms;
 import org.apache.lucene.index.Term;
 import org.apache.lucene.index.Terms;
@@ -26,19 +27,24 @@ import org.apache.lucene.queryparser.classic.ParseException;
 import org.apache.lucene.queryparser.classic.QueryParser;
 import org.apache.lucene.search.BooleanClause;
 import org.apache.lucene.search.BooleanQuery;
+import org.apache.lucene.search.DocIdSetIterator;
 import org.apache.lucene.search.FieldExistsQuery;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.MatchNoDocsQuery;
 import org.apache.lucene.search.MultiPhraseQuery;
 import org.apache.lucene.search.Query;
 import org.apache.lucene.search.QueryVisitor;
+import org.apache.lucene.search.ScoreMode;
+import org.apache.lucene.search.Scorer;
 import org.apache.lucene.search.Sort;
 import org.apache.lucene.search.SortField;
 import org.apache.lucene.search.TermInSetQuery;
 import org.apache.lucene.search.TopFieldCollectorManager;
 import org.apache.lucene.search.TopScoreDocCollectorManager;
+import org.apache.lucene.search.Weight;
 import org.apache.lucene.search.similarities.BM25Similarity;
 import org.apache.lucene.store.FSDirectory;
+import org.apache.lucene.util.Bits;
 import org.apache.lucene.util.BytesRef;
 import org.apache.lucene.util.StringHelper;
 
@@ -409,6 +415,33 @@ public class DoQuery {
         return clauses;
     }
 
+    /**
+     * Unordered, unscored LIMIT n: the first n live matches in doc order, stopping
+     * as soon as they are found (SQL "... LIMIT 10" with no ORDER BY).
+     * Returns the number of docs collected, i.e. min(n, total hits).
+     */
+    private static long firstN(IndexSearcher searcher, Query query, int n) throws IOException {
+        final Weight weight = searcher.createWeight(searcher.rewrite(query), ScoreMode.COMPLETE_NO_SCORES, 1f);
+        long collected = 0;
+        for (LeafReaderContext ctx : searcher.getIndexReader().leaves()) {
+            if (collected >= n) {
+                break;
+            }
+            final Scorer scorer = weight.scorer(ctx);
+            if (scorer == null) {
+                continue;
+            }
+            final Bits liveDocs = ctx.reader().getLiveDocs();
+            final DocIdSetIterator it = scorer.iterator();
+            for (int doc = it.nextDoc(); doc != DocIdSetIterator.NO_MORE_DOCS && collected < n; doc = it.nextDoc()) {
+                if (liveDocs == null || liveDocs.get(doc)) {
+                    collected++;
+                }
+            }
+        }
+        return collected;
+    }
+
     private static Query parseExpression(QueryParser queryParser, String expr) throws ParseException {
         String trimmed = expr.trim();
         if (trimmed.startsWith("MSM(") && trimmed.endsWith(")")) {
@@ -472,6 +505,9 @@ public class DoQuery {
                 case "COUNT":
                 case "UNOPTIMIZED_COUNT":
                     count = searcher.count(query);
+                    break;
+                case "FIRST_10":
+                    count = firstN(searcher, query, 10);
                     break;
                 case "TOP_10":
                     searcher.search(query, new TopScoreDocCollectorManager(10, null, 10, false));

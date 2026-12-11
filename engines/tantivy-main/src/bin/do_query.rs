@@ -9,7 +9,8 @@ use tantivy::query::{
 };
 use tantivy::schema::{Field, Schema};
 use tantivy::{
-    DateTime, DocId, Index, Order, Score, SegmentReader, TantivyError, Term, TERMINATED,
+    DateTime, DocId, DocSet, Index, Order, Score, SegmentReader, Searcher, TantivyError, Term,
+    TERMINATED,
 };
 use tantivy_fst::{Automaton, Regex};
 
@@ -96,6 +97,29 @@ fn checkpoints_no_pruning(
         scorer.advance();
     }
     Ok(checkpoints)
+}
+
+/// Unordered, unscored `LIMIT n`: the first `n` live matches in doc order,
+/// stopping as soon as they are found (SQL `... LIMIT 10` with no ORDER BY).
+/// Returns the number of docs collected, i.e. min(n, total hits).
+fn first_n(searcher: &Searcher, query: &dyn Query, n: usize) -> tantivy::Result<usize> {
+    let weight = query.weight(EnableScoring::disabled_from_searcher(searcher))?;
+    let mut collected = 0;
+    for reader in searcher.segment_readers() {
+        if collected >= n {
+            break;
+        }
+        let alive_bitset = reader.alive_bitset();
+        let mut scorer = weight.scorer(reader, 1.0)?;
+        let mut doc = scorer.doc();
+        while doc != TERMINATED && collected < n {
+            if alive_bitset.map_or(true, |alive| alive.is_alive(doc)) {
+                collected += 1;
+            }
+            doc = scorer.advance();
+        }
+    }
+    Ok(collected)
 }
 
 fn assert_nearly_equals(left: Score, right: Score) -> bool {
@@ -693,6 +717,9 @@ fn main_inner(index_dir: &Path) -> tantivy::Result<()> {
         match command {
             "COUNT" => {
                 count = query.count(&searcher)?;
+            }
+            "FIRST_10" => {
+                count = first_n(&searcher, query.as_ref(), 10)?;
             }
             "UNOPTIMIZED_COUNT" => {
                 count = searcher.search(&query, &UnoptimizedCount)? as usize;
