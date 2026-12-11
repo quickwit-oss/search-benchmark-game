@@ -23,8 +23,11 @@ class SearchClient:
             stdout=subprocess.PIPE,
             stdin=subprocess.PIPE)
 
-    def query(self, query, command):
-        query_line = "%s\t%s\n" % (command, query)
+    def query(self, query, command, filter_expr=""):
+        if filter_expr:
+            query_line = "%s\t%s\t%s\n" % (command, query, filter_expr)
+        else:
+            query_line = "%s\t%s\n" % (command, query)
         self.process.stdin.write(query_line.encode("utf-8"))
         self.process.stdin.flush()
         recv = self.process.stdout.readline().strip()
@@ -40,15 +43,22 @@ class SearchClient:
 def drive(queries, client, command):
     for query in queries:
         start = time.monotonic()
-        count = client.query(query.query, command)
+        count = client.query(query.query, command, query.filter)
         stop = time.monotonic()
         duration = int((stop - start) * 1e6)
         yield (query, count, duration)
 
 class Query(object):
-    def __init__(self, query, tags):
+    def __init__(self, query, tags, filter_expr=""):
         self.query = query
         self.tags = tags
+        self.filter = filter_expr
+
+    @property
+    def display_key(self):
+        if self.filter:
+            return f"{self.query} | FILTER: {self.filter}"
+        return self.query
 
 def read_queries(query_spec):
     seen = {}
@@ -65,14 +75,16 @@ def read_queries(query_spec):
                         continue
                     c = json.loads(q)
                     query_str = c["query"]
+                    filter_str = c.get("filter", "")
                     tags = c["tags"]
-                    if query_str in seen:
+                    dedup_key = (query_str, filter_str)
+                    if dedup_key in seen:
                         for tag in tags:
-                            if tag not in seen[query_str].tags:
-                                seen[query_str].tags.append(tag)
+                            if tag not in seen[dedup_key].tags:
+                                seen[dedup_key].tags.append(tag)
                     else:
-                        query_obj = Query(query_str, list(tags))
-                        seen[query_str] = query_obj
+                        query_obj = Query(query_str, list(tags), filter_str)
+                        seen[dedup_key] = query_obj
                         ordered.append(query_obj)
     return ordered
 
@@ -97,6 +109,55 @@ def printProgressBar (progress, prefix = '', suffix = '', decimals = 1, length =
     if progress >= 1:
         print()
 
+def load_index_stats(engine_dir, engine):
+    stats_file = path.join(engine_dir, "index_stats.json")
+    if os.path.exists(stats_file):
+        with open(stats_file, "r") as f:
+            stats = json.load(f)
+    else:
+        stats = {"engine": engine}
+    idx_dir = path.join(engine_dir, "idx")
+    if os.path.isdir(idx_dir) and "index_size_bytes" not in stats:
+        total = 0
+        by_ext = defaultdict(int)
+        for root, _dirs, files in os.walk(idx_dir):
+            for name in files:
+                fp = path.join(root, name)
+                try:
+                    sz = os.path.getsize(fp)
+                except OSError:
+                    continue
+                total += sz
+                ext = path.splitext(name)[1] or "(none)"
+                by_ext[ext] += sz
+        stats["index_size_bytes"] = total
+        stats["size_by_ext"] = dict(sorted(by_ext.items(), key=lambda kv: (-kv[1], kv[0])))
+    return stats
+
+def check_command_parity(command, results_commands, engines):
+    mismatches = []
+    if len(engines) < 2:
+        return mismatches
+    by_engine = {
+        eng: {entry["query"]: entry["count"] for entry in results_commands[eng]}
+        for eng in engines
+    }
+    all_queries = [entry["query"] for entry in results_commands[engines[0]]]
+    for q in all_queries:
+        counts = {eng: by_engine[eng].get(q, -1) for eng in engines}
+        supported_vals = {v for v in counts.values() if v >= 0}
+        if len(supported_vals) > 1:
+            mismatches.append({"command": command, "query": q, "counts": counts})
+    if mismatches:
+        print(f"[PARITY WARNING] {command}: {len(mismatches)} count mismatch(es) across {engines}:")
+        for m in mismatches[:10]:
+            print(f"  - {m['query'][:100]} -> {m['counts']}")
+        if len(mismatches) > 10:
+            print(f"  ... and {len(mismatches) - 10} more")
+    else:
+        print(f"[PARITY OK] {command}: 0 count mismatches across {engines}")
+    return mismatches
+
 WARMUP_TIME = int(os.environ.get('WARMUP_TIME', '60'))
 NUM_ITER = int(os.environ.get('NUM_ITER', '10'))
 
@@ -108,18 +169,21 @@ if __name__ == "__main__":
     queries = list(read_queries(query_path))
 
     details = {}
+    index_stats = {}
     for engine in engines:
       dirname = os.path.split(os.path.abspath(__file__))[0]
       dirname = path.dirname(dirname)
-      dirname = path.join(dirname, "engines")
-      details_file = path.join(dirname, engine, "details.json")
+      engine_dir = path.join(dirname, "engines", engine)
+      details_file = path.join(engine_dir, "details.json")
       if os.path.exists(details_file):
         with open(details_file, "r") as f:
           details[engine] = json.loads(f.read())
       else:
         details[engine] = []
+      index_stats[engine] = load_index_stats(engine_dir, engine)
 
     results = {}
+    parity_mismatches = []
     for command in COMMANDS:
         results_commands = {}
         for engine in engines:
@@ -127,12 +191,14 @@ if __name__ == "__main__":
             query_idx = {}
             for query in queries:
                 query_result = {
-                    "query": query.query,
+                    "query": query.display_key,
                     "tags": query.tags,
                     "count": 0,
                     "duration": []
                 }
-                query_idx[query.query] = query_result
+                if query.filter:
+                    query_result["filter"] = query.filter
+                query_idx[query.display_key] = query_result
                 engine_results.append(query_result)
             print("======================")
             print("BENCHMARKING %s %s" % (engine, command))
@@ -153,17 +219,29 @@ if __name__ == "__main__":
             for i in range(NUM_ITER):
                 for (query, count, duration) in drive(queries_shuffled, search_client, command):
                     if count is None:
-                        query_idx[query.query]["count"] = -1
-                        query_idx[query.query]["duration"] = []
+                        query_idx[query.display_key]["count"] = -1
+                        query_idx[query.display_key]["duration"] = []
                     else:
-                        query_idx[query.query]["count"] = count
-                        query_idx[query.query]["duration"].append(duration)
+                        query_idx[query.display_key]["count"] = count
+                        query_idx[query.display_key]["duration"].append(duration)
                 printProgressBar(float(i + 1) / NUM_ITER, prefix = 'Run:   ', suffix = 'Complete', length = 50)
             for query in engine_results:
                 query["duration"].sort()
             results_commands[engine] = engine_results
             search_client.close()
         print(results_commands.keys())
+        parity_mismatches.extend(check_command_parity(command, results_commands, engines))
         results[command] = results_commands
+    if parity_mismatches:
+        print(f"=== TOTAL PARITY WARNINGS: {len(parity_mismatches)} (see parity_mismatches in results.json) ===")
     with open("results.json" , "w") as f:
-        json.dump({ "details": details, "results": results }, f, default=lambda obj: obj.__dict__)
+        json.dump(
+            {
+                "details": details,
+                "index_stats": index_stats,
+                "parity_mismatches": parity_mismatches,
+                "results": results,
+            },
+            f,
+            default=lambda obj: obj.__dict__,
+        )

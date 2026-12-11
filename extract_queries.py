@@ -44,7 +44,11 @@ def main():
                         continue
                 if any(excluded in tag for excluded in args.exclude for tag in entry["tags"]):
                     continue
-                out.write(f"{args.command}\t{entry['query']}\n")
+                flt = entry.get("filter", "")
+                if flt:
+                    out.write(f"{args.command}\t{entry['query']}\t{flt}\n")
+                else:
+                    out.write(f"{args.command}\t{entry['query']}\n")
 
     if args.output:
         out.close()

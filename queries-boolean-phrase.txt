@@ -1,0 +1,35 @@
+{"query": "body:\"united states\"~1", "tags": ["sloppy_phrase", "phrase", "slop:1", "wikipedia"]}
+{"query": "body:\"united states\"~2", "tags": ["sloppy_phrase", "phrase", "slop:2", "wikipedia"]}
+{"query": "body:\"new york\"~2", "tags": ["sloppy_phrase", "phrase", "slop:2", "wikipedia"]}
+{"query": "body:\"world war\"~3", "tags": ["sloppy_phrase", "phrase", "slop:3", "wikipedia"]}
+{"query": "body:\"first world war\"~2", "tags": ["sloppy_phrase", "phrase", "slop:2", "wikipedia"]}
+{"query": "body:\"american history\"~4", "tags": ["sloppy_phrase", "phrase", "slop:4", "wikipedia"]}
+{"query": "body:\"national university\"~3", "tags": ["sloppy_phrase", "phrase", "slop:3", "wikipedia"]}
+{"query": "body:\"south north\"~5", "tags": ["sloppy_phrase", "phrase", "slop:5", "wikipedia"]}
+{"query": "+date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z] +body:\"united states\"~2", "tags": ["sloppy_phrase", "phrase", "date_range", "intersection", "wikipedia"]}
+{"query": "+date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z] +body:\"world war\"~3", "tags": ["sloppy_phrase", "phrase", "date_range", "intersection", "wikipedia"]}
+{"query": "log_text:\"upstream timeout\"~2", "tags": ["sloppy_phrase", "phrase", "log_text", "slop:2"]}
+{"query": "log_text:\"nullpointerexception queryexecutor\"~6", "tags": ["sloppy_phrase", "phrase", "log_text", "slop:6"]}
+{"query": "log_text:\"var datadog index\"~4", "tags": ["sloppy_phrase", "phrase", "log_text", "slop:4"]}
+{"query": "log_text:\"timeoutexception sockettimeoutexception\"~10", "tags": ["sloppy_phrase", "phrase", "log_text", "slop:10"]}
+{"query": "MSM(2; body:the body:of body:war body:king)", "tags": ["msm", "minimum_should_match", "msm:2of4", "wikipedia"]}
+{"query": "MSM(3; body:the body:of body:war body:king)", "tags": ["msm", "minimum_should_match", "msm:3of4", "wikipedia"]}
+{"query": "MSM(2; body:united body:states body:american body:national body:history body:world)", "tags": ["msm", "minimum_should_match", "msm:2of6", "wikipedia"]}
+{"query": "MSM(4; body:united body:states body:american body:national body:history body:world)", "tags": ["msm", "minimum_should_match", "msm:4of6", "wikipedia"]}
+{"query": "MSM(3; body:city body:year body:world body:states body:people body:university body:war body:national)", "tags": ["msm", "minimum_should_match", "msm:3of8", "wikipedia"]}
+{"query": "MSM(5; body:city body:year body:world body:states body:people body:university body:war body:national)", "tags": ["msm", "minimum_should_match", "msm:5of8", "wikipedia"]}
+{"query": "MSM(4; body:the body:of body:and body:in body:to body:is body:was body:for body:on body:with body:as body:by body:at body:from body:city body:war)", "tags": ["msm", "minimum_should_match", "msm:4of16", "wikipedia"]}
+{"query": "MSM(2; str_uniform_card10:v0000 str_uniform_card100:v0000 str_uniform_card1000:v0000 nested_filter_card10:v0000)", "tags": ["msm", "minimum_should_match", "msm:2of4", "generated"]}
+{"query": "MSM(2; log_text:error log_text:503 log_text:nullpointerexception log_text:timeoutexception log_text:münchen)", "tags": ["msm", "minimum_should_match", "msm:2of5", "log_text"]}
+{"query": "MSM(3; log_text:https log_text:checkout log_text:eu log_text:searcher log_text:ошибка log_text:café)", "tags": ["msm", "minimum_should_match", "msm:3of6", "log_text"]}
+{"query": "MSM(2; body:united body:states body:american body:national body:history body:world)", "filter": "date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z]", "tags": ["msm", "minimum_should_match", "filtered_scored", "date_range", "wikipedia"]}
+{"query": "MSM(3; body:city body:year body:world body:states body:people body:university body:war body:national)", "filter": "str_uniform_card10:v0000", "tags": ["msm", "minimum_should_match", "filtered_scored", "wikipedia"]}
+{"query": "(+body:united +body:states) OR (+body:new +body:york)", "tags": ["or_of_ands", "nested", "union", "intersection", "branches:2", "wikipedia"]}
+{"query": "(+body:world +body:war) OR (+body:american +body:history) OR (+body:national +body:university)", "tags": ["or_of_ands", "nested", "union", "intersection", "branches:3", "wikipedia"]}
+{"query": "(+body:north +body:south +body:city) OR (+body:first +body:second +body:war) OR (+body:new +body:york +body:state) OR (+body:united +body:kingdom +body:king)", "tags": ["or_of_ands", "nested", "union", "intersection", "branches:4", "wikipedia"]}
+{"query": "(+str_uniform_card10:v0000 +str_uniform_card100:v0001) OR (+str_uniform_card10:v0002 +str_uniform_card100:v0003)", "tags": ["or_of_ands", "nested", "union", "intersection", "branches:2", "generated"]}
+{"query": "(+str_uniform_card10:v0000 +str_uniform_card100:v0001) OR (+str_uniform_card10:v0002 +str_uniform_card100:v0003) OR (+str_uniform_card10:v0004 +str_uniform_card100:v0005) OR (+str_uniform_card10:v0006 +str_uniform_card100:v0007)", "tags": ["or_of_ands", "nested", "union", "intersection", "branches:4", "generated"]}
+{"query": "(+body:war +str_uniform_card10:v0000) OR (+body:king +str_uniform_card10:v0001) OR (+body:city +str_uniform_card10:v0002)", "tags": ["or_of_ands", "nested", "union", "intersection", "branches:3", "wikipedia", "generated"]}
+{"query": "+date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z] +((+body:united +body:states) OR (+body:new +body:york) OR (+body:world +body:war))", "tags": ["or_of_ands", "nested", "union", "intersection", "date_range", "branches:3", "wikipedia"]}
+{"query": "(+log_text:error +log_text:checkout +log_text:503) OR (+log_text:warn +log_text:auth +log_text:404) OR (+log_text:error +log_text:searcher +log_text:timeoutexception)", "tags": ["or_of_ands", "nested", "union", "intersection", "branches:3", "log_text"]}
+{"query": "(+num_rand:[0 TO 99] +str_uniform_card100:v0000) OR (+num_rand:[500 TO 599] +str_uniform_card100:v0001)", "tags": ["or_of_ands", "nested", "union", "intersection", "range", "branches:2", "generated"]}

@@ -52,6 +52,7 @@ public class BuildIndex {
         "str_uniform_card10000",
         "str_zipf_card10000",
         "str_uniform_card100000",
+        "str_zipf_card100000",
         "nested_filter_card1",
         "nested_filter_card2",
         "nested_filter_card10",
@@ -97,6 +98,7 @@ public class BuildIndex {
                     final TextField titleField = new TextField("title", "", Field.Store.NO);
                     final TextField bodyField = new TextField("body", "", Field.Store.NO);
                     final TextField logMessageField = new TextField("log_message", "", Field.Store.NO);
+                    final TextField logTextField = new TextField("log_text", "", Field.Store.NO);
                     final TextField termUniformField = new TextField("term_uniform", "", Field.Store.NO);
                     final TextField termClusteredField = new TextField("term_clustered", "", Field.Store.NO);
                     final NumericDocValuesField sortField = new NumericDocValuesField("sort_field", 0L);
@@ -193,6 +195,12 @@ public class BuildIndex {
                         if (logVal != null && !logVal.isNull()) {
                             logMessageField.setStringValue(logVal.asString());
                             document.add(logMessageField);
+                        }
+
+                        final JsonValue logTextVal = parsed.get("log_text");
+                        if (logTextVal != null && !logTextVal.isNull()) {
+                            logTextField.setStringValue(logTextVal.asString());
+                            document.add(logTextField);
                         }
 
                         final JsonValue termUniformVal = parsed.get("term_uniform");

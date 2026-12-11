@@ -34,8 +34,55 @@ const ALNUM_STREAM_BASE: u64 = 5_000;
 const ALNUM_CARDINALITY: u64 = 1_000_000;
 const UUID_V7_STREAM_BASE: u64 = 6_000;
 const UUID_V7_EPOCH_MS: u64 = 1_735_689_600_000; // 2025-01-01T00:00:00Z
+const LOG_TEXT_STREAM_BASE: u64 = 7_000;
 const SORT_FIELD_STREAM: u64 = 99;
 const STRING_VALUE_WIDTH: usize = 4;
+
+const LOG_SERVICES: [&str; 12] = [
+    "auth", "billing", "catalog", "checkout", "edge", "indexer", "ingest", "metrics", "payments",
+    "query", "router", "searcher",
+];
+const LOG_REGIONS: [&str; 8] = [
+    "us-east-1", "us-west-2", "eu-west-1", "eu-central-1", "ap-northeast-1", "ap-southeast-1",
+    "ca-central-1", "sa-east-1",
+];
+const LOG_ENDPOINTS: [&str; 10] = [
+    "v2/search/logs", "v2/orders/checkout", "v1/auth/token", "v2/metrics/query",
+    "v1/catalog/items", "v2/ingest/batch", "v1/billing/invoice", "v2/users/profile",
+    "v1/health/ready", "v2/traces/spans",
+];
+const LOG_PATHS: [&str; 8] = [
+    "/var/log/datadog/searcher/segment-04/index",
+    "/opt/quickwit/src/postings/block-decoder:418",
+    "/srv/app/workers/query-executor/pipeline:214",
+    "/etc/service/config/cluster-routing/shards:88",
+    "/var/lib/storage/cache/disk-eviction/lru:109",
+    "/usr/local/bin/ingestor/wal/compactor:532",
+    "/tmp/runtime/grpc/connection-pool/client:76",
+    "/home/deploy/release/api-gateway/middleware:301",
+];
+const LOG_EXCEPTIONS: [&str; 8] = [
+    "NullPointerException: upstream timeout at com/datadog/search/QueryExecutor/execute(214) caused by StatusRuntimeException",
+    "TimeoutException: deadline exceeded at com/datadog/ingest/BatchWriter/flush(189) caused by SocketTimeoutException",
+    "OutOfMemoryError: heap exhausted at com/datadog/index/SegmentMerger/merge(512) caused by AllocationFailure",
+    "IllegalStateException: closed reader at com/datadog/cache/BlockStore/read(94) caused by IOException",
+    "ConnectException: connection refused at com/datadog/rpc/GrpcChannel/dial(307) caused by NetworkUnreachable",
+    "ParseException: invalid syntax at com/datadog/query/Parser/parse(142) caused by UnexpectedToken",
+    "ChecksumException: corrupt block at com/datadog/storage/SstableReader/load(276) caused by DataIntegrityError",
+    "RateLimitException: quota exceeded at com/datadog/gateway/Limiter/acquire(63) caused by BackpressureError",
+];
+const LOG_UNICODE_SNIPPETS: [&str; 10] = [
+    "münchen café résumé naïve",
+    "zürich straße über größer",
+    "são paulo coração ação",
+    "montréal élève château français",
+    "ошибка сервис запрос подключение",
+    "таймаут кластер поиск индекс",
+    "σφάλμα δίκτυο υπηρεσία αναζήτηση",
+    "español mañana niño cañón",
+    "łódź żółć gdańsk kraków",
+    "reykjavík fjörður þórðarson",
+];
 
 const ALNUM_PREFIXES: [&str; 25] = [
     "api", "app", "auth", "cache", "db", "edge", "env", "gw", "host", "idx", "job", "k8s", "log",
@@ -94,6 +141,7 @@ struct StructuredFields {
     str_uniform_card10000: &'static str,
     str_zipf_card10000: &'static str,
     str_uniform_card100000: &'static str,
+    str_zipf_card100000: &'static str,
     nested_filter_card1: String,
     nested_filter_card2: String,
     nested_filter_card10: String,
@@ -138,6 +186,7 @@ struct CorpusDoc<'a> {
     sort_field: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     log_message: Option<&'static str>,
+    log_text: String,
     date_asc: String,
     date_noisy_asc: String,
     #[serde(flatten)]
@@ -498,6 +547,12 @@ fn build_structured_fields(doc_id: u64) -> StructuredFields {
             100_000,
             EXTRA_UNION_STREAM_BASE + 2,
         ) as usize],
+        str_zipf_card100000: wiki_vocab()[scenario_value(
+            ValueDistribution::Zipfian,
+            doc_id,
+            100_000,
+            EXTRA_UNION_STREAM_BASE + 3,
+        ) as usize],
         nested_filter_card1: format_string_value(scenario_value(
             ValueDistribution::Uniform,
             doc_id,
@@ -554,6 +609,35 @@ fn split_nonempty_terms(s: &str) -> Option<Vec<&str>> {
     }
 }
 
+fn format_log_text(doc_id: u64) -> String {
+    let h0 = deterministic_hash(doc_id, LOG_TEXT_STREAM_BASE);
+    let h1 = deterministic_hash(doc_id, LOG_TEXT_STREAM_BASE + 1);
+    let service = LOG_SERVICES[(h0 as usize) % LOG_SERVICES.len()];
+    let region = LOG_REGIONS[((h0 >> 8) as usize) % LOG_REGIONS.len()];
+    let endpoint = LOG_ENDPOINTS[((h0 >> 16) as usize) % LOG_ENDPOINTS.len()];
+    let path = LOG_PATHS[((h0 >> 24) as usize) % LOG_PATHS.len()];
+    let exc = LOG_EXCEPTIONS[((h1) as usize) % LOG_EXCEPTIONS.len()];
+    let unicode = LOG_UNICODE_SNIPPETS[((h1 >> 8) as usize) % LOG_UNICODE_SNIPPETS.len()];
+    let status = match (h1 >> 16) % 20 {
+        0 => 503,
+        1 => 500,
+        2 => 429,
+        3..=5 => 404,
+        _ => 200,
+    };
+    let retry = (h1 >> 24) % 5;
+    let level = if status >= 500 {
+        "ERROR"
+    } else if status >= 400 {
+        "WARN"
+    } else {
+        "INFO"
+    };
+    format!(
+        "{level} https://api-{service}/{endpoint}?region={region}&status={status}&retry={retry} path={path} {exc} {unicode}"
+    )
+}
+
 fn build_corpus_doc<'a>(
     doc: &'a WikiDoc,
     body: &'a str,
@@ -571,6 +655,7 @@ fn build_corpus_doc<'a>(
         body,
         sort_field: deterministic_hash(doc_id, SORT_FIELD_STREAM) & 0xFFFF_FFFF,
         log_message: (doc_id < LOG_MESSAGE_DOCUMENTS).then_some(LOG_MESSAGE),
+        log_text: format_log_text(doc_id),
         date_asc: format_utc_date_from_2000(ascending_day),
         date_noisy_asc: format_utc_date_from_2000(noisy_ascending_day),
         structured,

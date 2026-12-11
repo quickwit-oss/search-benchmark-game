@@ -1,13 +1,16 @@
 #![macro_use]
 extern crate tantivy;
 
+use tantivy::collector::sort_key::SortByStaticFastValue;
 use tantivy::collector::{Collector, Count, SegmentCollector, TopDocs};
 use tantivy::query::{
-    AutomatonWeight, BooleanQuery, EnableScoring, ExistsQuery, FuzzyTermQuery, Occur, Query,
-    QueryParser, Weight,
+    AutomatonWeight, BooleanQuery, ConstScoreQuery, EnableScoring, ExistsQuery, FuzzyTermQuery,
+    Occur, Query, QueryParser, Weight,
 };
 use tantivy::schema::{Field, Schema};
-use tantivy::{DocId, Index, Order, Score, SegmentReader, TantivyError, Term, TERMINATED};
+use tantivy::{
+    DateTime, DocId, Index, Order, Score, SegmentReader, TantivyError, Term, TERMINATED,
+};
 use tantivy_fst::{Automaton, Regex};
 
 use std::collections::BinaryHeap;
@@ -156,6 +159,7 @@ const JSON_MIRRORED_FIELDS: &[&str] = &[
     "str_uniform_card10000",
     "str_zipf_card10000",
     "str_uniform_card100000",
+    "str_zipf_card100000",
     "nested_filter_card1",
     "nested_filter_card2",
     "nested_filter_card10",
@@ -183,6 +187,12 @@ fn rewrite_query_for_json(expr: &str) -> String {
     let mut in_regex = false;
     while i < bytes.len() {
         let b = bytes[i];
+        if !b.is_ascii() {
+            let ch = expr[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+            continue;
+        }
         if in_quote {
             out.push(b as char);
             if b == b'"' {
@@ -195,7 +205,10 @@ fn rewrite_query_for_json(expr: &str) -> String {
             out.push(b as char);
             if b == b'\\' && i + 1 < bytes.len() {
                 i += 1;
-                out.push(bytes[i] as char);
+                let ch = expr[i..].chars().next().unwrap();
+                out.push(ch);
+                i += ch.len_utf8();
+                continue;
             } else if b == b'/' {
                 in_regex = false;
             }
@@ -422,6 +435,11 @@ fn split_top_level_clauses(expr: &str) -> Vec<&str> {
             b']' => bracket -= 1,
             b' ' | b'\t' if paren == 0 && bracket == 0 => {
                 let tok = expr[start..i].trim();
+                let next_is_bracket = expr[i + 1..].trim_start().starts_with('[');
+                if tok.ends_with(":IN") && next_is_bracket {
+                    i += 1;
+                    continue;
+                }
                 if !tok.is_empty() {
                     clauses.push(tok);
                 }
@@ -501,6 +519,9 @@ fn parse_query(
     query_parser: &QueryParser,
     expression: &str,
 ) -> tantivy::Result<Box<dyn Query>> {
+    if let Some(parsed) = parse_compatible_msm_expression(schema, query_parser, expression)? {
+        return Ok(parsed);
+    }
     if let Some(parsed) = parse_compatible_exists_expression(schema, query_parser, expression)? {
         return Ok(parsed);
     }
@@ -508,6 +529,40 @@ fn parse_query(
         return Ok(parsed);
     }
     Ok(query_parser.parse_query(expression)?)
+}
+
+fn parse_compatible_msm_expression(
+    schema: &Schema,
+    query_parser: &QueryParser,
+    expression: &str,
+) -> tantivy::Result<Option<Box<dyn Query>>> {
+    let trimmed = expression.trim();
+    let Some(inner) = trimmed
+        .strip_prefix("MSM(")
+        .and_then(|rest| rest.strip_suffix(')'))
+    else {
+        return Ok(None);
+    };
+    let Some((min_str, clauses_str)) = inner.split_once(';') else {
+        return Err(TantivyError::InvalidArgument(format!(
+            "Invalid MSM syntax (expected MSM(k; clauses)): {expression}"
+        )));
+    };
+    let min_should_match: usize = min_str.trim().parse().map_err(|_| {
+        TantivyError::InvalidArgument(format!("Invalid MSM threshold: {min_str}"))
+    })?;
+    let tokens = split_top_level_clauses(clauses_str.trim());
+    let mut clauses = Vec::with_capacity(tokens.len());
+    for tok in tokens {
+        if tok == "OR" {
+            continue;
+        }
+        let sub = parse_query_with_json_regexes(schema, query_parser, tok)?;
+        clauses.push((Occur::Should, sub));
+    }
+    let mut bq = BooleanQuery::new(clauses);
+    bq.set_minimum_number_should_match(min_should_match);
+    Ok(Some(Box::new(bq)))
 }
 
 fn parse_single_fuzzy(schema: &Schema, expr: &str) -> tantivy::Result<Option<Box<dyn Query>>> {
@@ -603,26 +658,36 @@ fn main_inner(index_dir: &Path) -> tantivy::Result<()> {
     let stdin = std::io::stdin();
     for line_res in stdin.lock().lines() {
         let line = line_res?;
-        let fields: Vec<&str> = line.split("\t").collect();
-        assert_eq!(
-            fields.len(),
-            2,
-            "Expected a line in the format <COMMAND> query."
+        let fields: Vec<&str> = line.split('\t').collect();
+        assert!(
+            fields.len() == 2 || fields.len() == 3,
+            "Expected a line in the format <COMMAND>\\t<QUERY>[\\t<FILTER>]."
         );
         let raw_command = fields[0];
         let (command, use_json) = match raw_command.strip_suffix("_JSON") {
             Some(base) => (base, true),
             None => (raw_command, false),
         };
-        let query_expr = if use_json {
-            rewrite_query_for_json(fields[1])
-        } else {
-            fields[1].to_string()
+        let parse_expr = |raw: &str| -> tantivy::Result<Box<dyn Query>> {
+            if use_json {
+                let rewritten = rewrite_query_for_json(raw);
+                parse_query_with_json_regexes(&schema, &query_parser, &rewritten)
+            } else {
+                parse_query(&schema, &query_parser, raw)
+            }
         };
-        let query = if use_json {
-            parse_query_with_json_regexes(&schema, &query_parser, &query_expr)?
+        let base_query = parse_expr(fields[1])?;
+        let query: Box<dyn Query> = if fields.len() == 3 && !fields[2].trim().is_empty() {
+            let filter_query = parse_expr(fields[2].trim())?;
+            Box::new(BooleanQuery::new(vec![
+                (Occur::Must, base_query),
+                (
+                    Occur::Must,
+                    Box::new(ConstScoreQuery::new(filter_query, 0.0)),
+                ),
+            ]))
         } else {
-            parse_query(&schema, &query_parser, &query_expr)?
+            base_query
         };
         let count;
         match command {
@@ -704,6 +769,64 @@ fn main_inner(index_dir: &Path) -> tantivy::Result<()> {
                         Count,
                     ),
                 )?;
+                count = count_;
+            }
+            "TOP_10_FF_MULTI" => {
+                let multi_sort = (
+                    (
+                        SortByStaticFastValue::<DateTime>::for_field("date_noisy_asc"),
+                        Order::Desc,
+                    ),
+                    (
+                        SortByStaticFastValue::<u64>::for_field("sort_field"),
+                        Order::Desc,
+                    ),
+                );
+                let _top_k = searcher.search(&query, &TopDocs::with_limit(10).order_by(multi_sort))?;
+                count = 1;
+            }
+            "TOP_100_FF_MULTI" => {
+                let multi_sort = (
+                    (
+                        SortByStaticFastValue::<DateTime>::for_field("date_noisy_asc"),
+                        Order::Desc,
+                    ),
+                    (
+                        SortByStaticFastValue::<u64>::for_field("sort_field"),
+                        Order::Desc,
+                    ),
+                );
+                let _top_k = searcher.search(&query, &TopDocs::with_limit(100).order_by(multi_sort))?;
+                count = 1;
+            }
+            "TOP_10_FF_MULTI_COUNT" => {
+                let multi_sort = (
+                    (
+                        SortByStaticFastValue::<DateTime>::for_field("date_noisy_asc"),
+                        Order::Desc,
+                    ),
+                    (
+                        SortByStaticFastValue::<u64>::for_field("sort_field"),
+                        Order::Desc,
+                    ),
+                );
+                let (_top_k, count_) =
+                    searcher.search(&query, &(TopDocs::with_limit(10).order_by(multi_sort), Count))?;
+                count = count_;
+            }
+            "TOP_100_FF_MULTI_COUNT" => {
+                let multi_sort = (
+                    (
+                        SortByStaticFastValue::<DateTime>::for_field("date_noisy_asc"),
+                        Order::Desc,
+                    ),
+                    (
+                        SortByStaticFastValue::<u64>::for_field("sort_field"),
+                        Order::Desc,
+                    ),
+                );
+                let (_top_k, count_) =
+                    searcher.search(&query, &(TopDocs::with_limit(100).order_by(multi_sort), Count))?;
                 count = count_;
             }
             "DEBUG_TOP_10" => {

@@ -1,0 +1,21 @@
+{"query": "+log_text:https +log_text:checkout +log_text:eu +log_text:503", "tags": ["log_text", "url", "intersection"]}
+{"query": "+log_text:v2 +log_text:search +log_text:logs +log_text:retry", "tags": ["log_text", "url", "intersection"]}
+{"query": "log_text:\"v2 orders checkout\"", "tags": ["log_text", "url", "phrase"]}
+{"query": "+log_text:var +log_text:datadog +log_text:searcher", "tags": ["log_text", "filepath", "intersection"]}
+{"query": "log_text:\"opt quickwit src postings\"", "tags": ["log_text", "filepath", "phrase"]}
+{"query": "+log_text:srv +log_text:pipeline +log_text:214", "tags": ["log_text", "filepath", "intersection"]}
+{"query": "log_text:nullpointerexception", "tags": ["log_text", "stacktrace", "term"]}
+{"query": "+log_text:timeoutexception +log_text:sockettimeoutexception", "tags": ["log_text", "stacktrace", "intersection"]}
+{"query": "+log_text:checksumexception +log_text:sstablereader", "tags": ["log_text", "stacktrace", "intersection"]}
+{"query": "log_text:\"com datadog search queryexecutor execute\"", "tags": ["log_text", "stacktrace", "phrase"]}
+{"query": "+date_noisy_asc:[2000-06-01T00:00:00Z TO 2000-07-20T23:59:59Z] +log_text:error +log_text:nullpointerexception", "tags": ["log_text", "stacktrace", "date_range", "intersection"]}
+{"query": "log_text:/.*exception/", "tags": ["log_text", "stacktrace", "regex", "suffix"]}
+{"query": "log_text:münchen", "tags": ["log_text", "unicode", "term"]}
+{"query": "log_text:café", "tags": ["log_text", "unicode", "term"]}
+{"query": "log_text:straße", "tags": ["log_text", "unicode", "term"]}
+{"query": "log_text:ошибка", "tags": ["log_text", "unicode", "cyrillic", "term"]}
+{"query": "+log_text:ошибка +log_text:сервис +log_text:запрос", "tags": ["log_text", "unicode", "cyrillic", "intersection"]}
+{"query": "log_text:σφάλμα", "tags": ["log_text", "unicode", "greek", "term"]}
+{"query": "log_text:münchen OR log_text:zürich OR log_text:montréal OR log_text:kraków", "tags": ["log_text", "unicode", "union"]}
+{"query": "log_text:IN [münchen zürich montréal kraków ошибка σφάλμα]", "tags": ["log_text", "unicode", "termset", "in_list"]}
+{"query": "+date_noisy_asc:[2000-03-01T00:00:00Z TO 2000-11-05T23:59:59Z] +log_text:ошибка +log_text:error", "tags": ["log_text", "unicode", "cyrillic", "date_range", "intersection"]}

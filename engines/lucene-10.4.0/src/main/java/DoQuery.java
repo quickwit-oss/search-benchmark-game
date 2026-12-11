@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.lucene.analysis.Analyzer;
@@ -33,6 +34,7 @@ import org.apache.lucene.search.Query;
 import org.apache.lucene.search.QueryVisitor;
 import org.apache.lucene.search.Sort;
 import org.apache.lucene.search.SortField;
+import org.apache.lucene.search.TermInSetQuery;
 import org.apache.lucene.search.TopFieldCollectorManager;
 import org.apache.lucene.search.TopScoreDocCollectorManager;
 import org.apache.lucene.search.similarities.BM25Similarity;
@@ -52,7 +54,7 @@ public class DoQuery {
             "str_unique", "str_alnum",
             "str_uniform_card10", "str_zipf_card10",
             "str_uniform_card100", "str_uniform_card1000",
-            "str_uniform_card10000", "str_zipf_card10000", "str_uniform_card100000",
+            "str_uniform_card10000", "str_zipf_card10000", "str_uniform_card100000", "str_zipf_card100000",
             "nested_filter_card1", "nested_filter_card2",
             "nested_filter_card10", "nested_filter_card100",
             "nested_filter_card1000", "nested_filter_card10000",
@@ -125,6 +127,9 @@ public class DoQuery {
     private static final String PHRASE_PREFIX_MARKER = "__PHRASE_PREFIX__";
     private static final Pattern PHRASE_PREFIX_SYNTAX = Pattern.compile("\"([^\"]+)\"\\*");
     private static final int PHRASE_PREFIX_MAX_EXPANSIONS = 50;
+    private static final String TERM_SET_MARKER = "__TERM_SET__";
+    private static final Pattern TERM_SET_SYNTAX =
+            Pattern.compile("([A-Za-z0-9_.]+):\\s*IN\\s*\\[([^\\]]+)\\]");
 
     static final class PhrasePrefixQuery extends Query {
         private final String field;
@@ -197,19 +202,67 @@ public class DoQuery {
     }
 
     static class BenchmarkQueryParser extends QueryParser {
+        private final List<List<String>> termSets = new ArrayList<>();
+
         BenchmarkQueryParser(String defaultField, Analyzer analyzer) {
             super(defaultField, analyzer);
             setAllowLeadingWildcard(true);
         }
 
+        private String rewriteTermSets(String query) {
+            termSets.clear();
+            Matcher m = TERM_SET_SYNTAX.matcher(query);
+            if (!m.find()) {
+                return query;
+            }
+            StringBuffer sb = new StringBuffer();
+            do {
+                String field = m.group(1);
+                String[] rawTerms = m.group(2).trim().split("\\s+");
+                List<String> terms = new ArrayList<>(rawTerms.length);
+                for (String t : rawTerms) {
+                    if (!t.isEmpty()) {
+                        terms.add(t);
+                    }
+                }
+                int idx = termSets.size();
+                termSets.add(terms);
+                m.appendReplacement(sb, Matcher.quoteReplacement(field + ":\"" + TERM_SET_MARKER + idx + "\""));
+            } while (m.find());
+            m.appendTail(sb);
+            return sb.toString();
+        }
+
+        private Query buildTermSetQuery(String field, String queryText) {
+            int idx = Integer.parseInt(queryText.substring(TERM_SET_MARKER.length()));
+            List<String> terms = termSets.get(idx);
+            List<BytesRef> bytesRefs = new ArrayList<>(terms.size());
+            for (String t : terms) {
+                bytesRefs.add(new BytesRef(t));
+            }
+            return new TermInSetQuery(field, bytesRefs);
+        }
+
         @Override
         public Query parse(String query) throws ParseException {
-            String rewritten = PHRASE_PREFIX_SYNTAX.matcher(query).replaceAll("\"" + PHRASE_PREFIX_MARKER + "$1\"");
+            String rewritten = rewriteTermSets(query);
+            rewritten = PHRASE_PREFIX_SYNTAX.matcher(rewritten).replaceAll("\"" + PHRASE_PREFIX_MARKER + "$1\"");
             return super.parse(rewritten);
         }
 
         @Override
+        protected Query getFieldQuery(String field, String queryText, boolean quoted) throws ParseException {
+            if (quoted && queryText.startsWith(TERM_SET_MARKER)) {
+                return buildTermSetQuery(field, queryText);
+            }
+            return super.getFieldQuery(field, queryText, quoted);
+        }
+
+        @Override
         protected Query getFieldQuery(String field, String queryText, int slop) throws ParseException {
+            if (queryText.startsWith(TERM_SET_MARKER)) {
+                return buildTermSetQuery(field, queryText);
+            }
             if (queryText.startsWith(PHRASE_PREFIX_MARKER)) {
                 String raw = queryText.substring(PHRASE_PREFIX_MARKER.length());
                 List<String> tokens = new ArrayList<>();
@@ -299,9 +352,93 @@ public class DoQuery {
         }
     }
 
+    private static List<String> splitTopLevelClauses(String expr) {
+        List<String> clauses = new ArrayList<>();
+        int start = 0;
+        int paren = 0;
+        int bracket = 0;
+        boolean inQuote = false;
+        boolean inRegex = false;
+        int n = expr.length();
+        for (int i = 0; i < n; i++) {
+            char c = expr.charAt(i);
+            if (inQuote) {
+                if (c == '"') {
+                    inQuote = false;
+                }
+                continue;
+            }
+            if (inRegex) {
+                if (c == '\\' && i + 1 < n) {
+                    i++;
+                    continue;
+                }
+                if (c == '/') {
+                    inRegex = false;
+                }
+                continue;
+            }
+            if (c == '"') {
+                inQuote = true;
+            } else if (c == '/' && i > 0 && expr.charAt(i - 1) == ':') {
+                inRegex = true;
+            } else if (c == '(') {
+                paren++;
+            } else if (c == ')') {
+                paren--;
+            } else if (c == '[') {
+                bracket++;
+            } else if (c == ']') {
+                bracket--;
+            } else if ((c == ' ' || c == '\t') && paren == 0 && bracket == 0) {
+                String tok = expr.substring(start, i).trim();
+                String rest = expr.substring(i + 1).trim();
+                if (tok.endsWith(":IN") && rest.startsWith("[")) {
+                    continue;
+                }
+                if (!tok.isEmpty()) {
+                    clauses.add(tok);
+                }
+                start = i + 1;
+            }
+        }
+        String tail = expr.substring(start).trim();
+        if (!tail.isEmpty()) {
+            clauses.add(tail);
+        }
+        return clauses;
+    }
+
+    private static Query parseExpression(QueryParser queryParser, String expr) throws ParseException {
+        String trimmed = expr.trim();
+        if (trimmed.startsWith("MSM(") && trimmed.endsWith(")")) {
+            String inner = trimmed.substring(4, trimmed.length() - 1);
+            int semi = inner.indexOf(';');
+            if (semi < 0) {
+                throw new ParseException("Invalid MSM syntax: " + expr);
+            }
+            int minShouldMatch = Integer.parseInt(inner.substring(0, semi).trim());
+            List<String> tokens = splitTopLevelClauses(inner.substring(semi + 1).trim());
+            BooleanQuery.Builder builder = new BooleanQuery.Builder();
+            for (String tok : tokens) {
+                if ("OR".equals(tok)) {
+                    continue;
+                }
+                builder.add(parseExpression(queryParser, tok), BooleanClause.Occur.SHOULD);
+            }
+            builder.setMinimumNumberShouldMatch(minShouldMatch);
+            return builder.build();
+        }
+        return queryParser.parse(trimmed);
+    }
+
     public static void main(String[] args) throws IOException, ParseException {
         IndexSearcher.setMaxClauseCount(16_384);
         final Path indexDir = Paths.get(args[0]);
+        final Sort singleSort = new Sort(new SortField("sort_field", SortField.Type.LONG, true));
+        final Sort multiSort = new Sort(
+                new SortField("date_noisy_asc", SortField.Type.LONG, true),
+                new SortField("sort_field", SortField.Type.LONG, true));
         try (IndexReader reader = DirectoryReader.open(FSDirectory.open(indexDir));
                 BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(System.in))) {
             final IndexSearcher searcher = new IndexSearcher(reader);
@@ -311,14 +448,25 @@ public class DoQuery {
             String line;
             while ((line = bufferedReader.readLine()) != null) {
                 final String[] fields = line.trim().split("\t");
-                assert fields.length == 2;
+                assert fields.length == 2 || fields.length == 3;
                 final String rawCommand = fields[0];
                 final boolean useJson = rawCommand.endsWith("_JSON");
                 final String command = useJson
                         ? rawCommand.substring(0, rawCommand.length() - 5)
                         : rawCommand;
                 final String queryStr = useJson ? rewriteQueryForJson(fields[1]) : fields[1];
-                final Query query = queryParser.parse(queryStr);
+                final Query baseQuery = parseExpression(queryParser, queryStr);
+                final Query query;
+                if (fields.length == 3 && !fields[2].trim().isEmpty()) {
+                    final String filterStr = useJson ? rewriteQueryForJson(fields[2].trim()) : fields[2].trim();
+                    final Query filterQuery = parseExpression(queryParser, filterStr);
+                    query = new BooleanQuery.Builder()
+                            .add(baseQuery, BooleanClause.Occur.MUST)
+                            .add(filterQuery, BooleanClause.Occur.FILTER)
+                            .build();
+                } else {
+                    query = baseQuery;
+                }
                 final long count;
                 switch (command) {
                 case "COUNT":
@@ -347,37 +495,49 @@ public class DoQuery {
                     count = searcher.search(query, new TopScoreDocCollectorManager(1000, null, Integer.MAX_VALUE, false)).totalHits.value();
                     break;
                 case "TOP_1_FF": {
-                    Sort sort = new Sort(new SortField("sort_field", SortField.Type.LONG, true));
-                    searcher.search(query, new TopFieldCollectorManager(sort, 1, null, 1, false));
+                    searcher.search(query, new TopFieldCollectorManager(singleSort, 1, null, 1, false));
                     count = 1;
                     break;
                 }
                 case "TOP_10_FF": {
-                    Sort sort = new Sort(new SortField("sort_field", SortField.Type.LONG, true));
-                    searcher.search(query, new TopFieldCollectorManager(sort, 10, null, 10, false));
+                    searcher.search(query, new TopFieldCollectorManager(singleSort, 10, null, 10, false));
                     count = 1;
                     break;
                 }
                 case "TOP_100_FF": {
-                    Sort sort = new Sort(new SortField("sort_field", SortField.Type.LONG, true));
-                    searcher.search(query, new TopFieldCollectorManager(sort, 100, null, 100, false));
+                    searcher.search(query, new TopFieldCollectorManager(singleSort, 100, null, 100, false));
                     count = 1;
                     break;
                 }
                 case "TOP_1000_FF": {
-                    Sort sort = new Sort(new SortField("sort_field", SortField.Type.LONG, true));
-                    searcher.search(query, new TopFieldCollectorManager(sort, 1000, null, 1000, false));
+                    searcher.search(query, new TopFieldCollectorManager(singleSort, 1000, null, 1000, false));
                     count = 1;
                     break;
                 }
                 case "TOP_10_FF_COUNT": {
-                    Sort sort = new Sort(new SortField("sort_field", SortField.Type.LONG, true));
-                    count = searcher.search(query, new TopFieldCollectorManager(sort, 10, null, Integer.MAX_VALUE, false)).totalHits.value();
+                    count = searcher.search(query, new TopFieldCollectorManager(singleSort, 10, null, Integer.MAX_VALUE, false)).totalHits.value();
                     break;
                 }
                 case "TOP_100_FF_COUNT": {
-                    Sort sort = new Sort(new SortField("sort_field", SortField.Type.LONG, true));
-                    count = searcher.search(query, new TopFieldCollectorManager(sort, 100, null, Integer.MAX_VALUE, false)).totalHits.value();
+                    count = searcher.search(query, new TopFieldCollectorManager(singleSort, 100, null, Integer.MAX_VALUE, false)).totalHits.value();
+                    break;
+                }
+                case "TOP_10_FF_MULTI": {
+                    searcher.search(query, new TopFieldCollectorManager(multiSort, 10, null, 10, false));
+                    count = 1;
+                    break;
+                }
+                case "TOP_100_FF_MULTI": {
+                    searcher.search(query, new TopFieldCollectorManager(multiSort, 100, null, 100, false));
+                    count = 1;
+                    break;
+                }
+                case "TOP_10_FF_MULTI_COUNT": {
+                    count = searcher.search(query, new TopFieldCollectorManager(multiSort, 10, null, Integer.MAX_VALUE, false)).totalHits.value();
+                    break;
+                }
+                case "TOP_100_FF_MULTI_COUNT": {
+                    count = searcher.search(query, new TopFieldCollectorManager(multiSort, 100, null, Integer.MAX_VALUE, false)).totalHits.value();
                     break;
                 }
                 default:
